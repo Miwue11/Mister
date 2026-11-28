@@ -78,30 +78,26 @@ async function playerPool() {
   return all;
 }
 
+// Ficha de cláusula de Mister: cláusula = suelo × multiplicador.
+// suelo = valor actual, o lo pagado en un clausulazo/cesión si es mayor (mínimo 1.000.000 de cláusula).
+// multiplicador: ×1,5 de base, +0,5 por salto gratis, tope gratis ×4.
 async function clauseOf(id) {
   const raw = await ajax("/ajax/player-community-info", { id_player: id });
   const d = raw && typeof raw.data === "object" ? raw.data : raw;
-  const v = Number(d?.clause?.value);
-  return { clause: Number.isFinite(v) && v > 0 ? Math.round(v) : null, owner: d?.owner?.id != null ? String(d.owner.id) : null };
+  const c = d?.clause || {};
+  const num = x => (Number.isFinite(+x) && +x > 0 ? +x : null);
+  return {
+    clause: num(c.value) ? Math.round(+c.value) : null,
+    owner: d?.owner?.id != null ? String(d.owner.id) : null,
+    suelo: num(c.floor),
+    mult: num(c.multiplier),
+    saltos: Number.isFinite(+c.default) ? +c.default : null,
+    cedido: d?.transfer?.origin === "loan"
+  };
 }
 
-// Igual que en la app (src/lib/clauses.js): ¿la cláusula de Mister es valor × multiplicador redondo?
-function linkedMultiplier(real, valor) {
-  if (!(real > 0) || !(valor > 0)) return null;
-  const m = Math.round((real / valor) * 4) / 4;
-  return Math.abs(real - valor * m) <= 2 ? m : null;
-}
-
-// Multiplicador de una virtual guardada antes de que existiera virtualMult:
-// se reconstruye con la última subida validada (hasta/desde) sobre el multiplicador actual de Mister.
-function legacyVirtualMult(cur, f, ops) {
-  const linked = linkedMultiplier(f.clause, f.valor);
-  if (!linked) return null;
-  const last = ops.filter(o => o.jugadorId === "m" + f.id && o.tipo === "subida" && o.estado === "validada")
-    .sort((a, b) => (b.resuelto || 0) - (a.resuelto || 0))[0];
-  if (!last || !(last.desde > 0) || +cur.virtual !== +last.hasta) return null;
-  return linked * (last.hasta / last.desde);
-}
+// Virtual = max(suelo de Mister, suelo virtual) × multiplicador virtual (misma regla que src/lib/clauses.js).
+const virtualFrom = (suelo, sueloVirtual, mult) => Math.round(Math.max(+suelo || 0, +sueloVirtual || 0) * mult);
 
 function autoMap(managers, saved) {
   const map = { ...saved };
@@ -191,24 +187,25 @@ async function main() {
     if (process.env.DIAG) for (const p of owned) console.log(`DIAG ratio ${p.name}: valor ${p.value} · cláusula ${p.clause} · x${(p.clause / p.value).toFixed(4)} · prev ${p.prev_value}`);
     const found = [];
     for (const p of owned) {
-      // El listado ya trae la cláusula; solo se pregunta jugador a jugador si falta.
-      const c = Number(p.clause) > 0 ? { clause: Math.round(+p.clause), owner: String(p.id_uc) }
-        : await clauseOf(p.id).catch(e => { console.warn(`cláusula ${p.id}: ${e.message}`); return { clause: null, owner: null }; });
+      const c = await clauseOf(p.id).catch(e => {
+        console.warn(`cláusula ${p.id}: ${e.message}`);
+        return { clause: Number(p.clause) > 0 ? Math.round(+p.clause) : null, owner: String(p.id_uc), suelo: null, mult: null, saltos: null, cedido: false };
+      });
       const owner = c.owner && ids.has(c.owner) ? c.owner : String(p.id_uc);
       const foto = String(p.photoUrl || p.photo_url || p.photo || "").trim();
       found.push({ id: String(p.id), nombre: String(p.name || "").trim(), owner, clause: c.clause, valor: Number(p.value) || 0,
         puntos: Number(p.points) || 0, media: Number(p.avg) || 0, blindaje: Number(p.shield) || 0, posicion: Number(p.position) || 0,
         valorPrev: Number(p.prev_value) || 0,
         escudo: /^https:\/\//.test(String(p.teamLogoUrl || "")) ? String(p.teamLogoUrl) : (p.id_team ? `https://cdn-mister.mundodeportivo.com/file/cdn-common/teams/${p.id_team}.png` : ""),
+        suelo: c.suelo, mult: c.mult, saltos: c.saltos, cedido: !!c.cedido,
         racha: Array.isArray(p.streak) ? p.streak.slice(-5).map(x => (x === "-" || x === null || x === "" || isNaN(+x)) ? null : +x) : [],
         foto: /^https:\/\//.test(foto) ? foto : `https://cdn-mister.mundodeportivo.com/file/cdn-common/players/${p.id}.png` });
-      if (!(Number(p.clause) > 0)) await sleep(350);
+      await sleep(300);
     }
 
     const jSnap = await db.collection("jugadores").get();
     const existing = new Map(jSnap.docs.map(d => [d.id, d.data()]));
     const pend = (await db.collection("operaciones").where("estado", "==", "pendiente").get()).docs;
-    const validated = (await db.collection("operaciones").where("estado", "==", "validada").get()).docs.map(d => d.data());
     const pendIds = new Set(pend.map(d => d.data().jugadorId));
     const now = Date.now();
     let nuevos = 0, cambios = 0, sinDueno = 0;
@@ -223,22 +220,28 @@ async function main() {
       const cur = existing.get(docId);
       const base = { nombre: f.nombre, dueno, misterId: f.id, misterOwner: f.owner, valor: f.valor, foto: f.foto,
         puntos: f.puntos, media: f.media, blindaje: f.blindaje, posicion: f.posicion,
-        valorPrev: f.valorPrev, escudo: f.escudo, racha: f.racha, sync: now };
+        valorPrev: f.valorPrev, escudo: f.escudo, racha: f.racha,
+        suelo: f.suelo, mult: f.mult, saltos: f.saltos, cedido: f.cedido, sync: now };
       if (f.clause) base.real = f.clause;
       if (process.env.DIAG && cur && cur.dueno === dueno && (cur.real !== base.real || cur.valor !== base.valor))
         console.log(`DIAG cambio ${f.nombre}: cláusula ${cur.real} → ${base.real} · valor ${cur.valor} → ${base.valor} · virtual ${cur.virtual || 0} · último sync ${new Date(cur.sync || 0).toISOString()}`);
       if (cur) {
-        if (cur.dueno !== dueno) { await ref.set({ ...base, virtual: 0, virtualMult: null, act: now }, { merge: true }); cambios++; }
+        // Clausulazo virtual ya validado en la app pero aún no hecho en Mister: no se deshace.
+        const tv = cur.traspasoVirtual;
+        if (cur.dueno !== dueno && tv && tv.vendedor === dueno && tv.comprador === cur.dueno && now - (+tv.fecha || 0) < 3 * 864e5) {
+          const { dueno: _ignored, ...rest } = base;
+          await ref.set(rest, { merge: true });
+          continue;
+        }
+        if (cur.dueno !== dueno) { await ref.set({ ...base, virtual: 0, virtualMult: null, sueloVirtual: null, act: now }, { merge: true }); cambios++; }
         else {
           const extra = {};
-          let mult = +cur.virtualMult || 0;
-          if (!mult && +cur.virtual > 0) {
-            mult = legacyVirtualMult(cur, f, validated) || 0;
-            if (mult) { extra.virtualMult = mult; console.log(`Virtual de ${f.nombre} pasa a ir ligada al precio: ×${mult.toFixed(3)}`); }
-          }
-          if (mult && f.valor > 0) {
-            const v = Math.round(f.valor * mult);
-            if (v !== +cur.virtual) { extra.virtual = v; console.log(`Virtual de ${f.nombre}: ${cur.virtual} → ${v} (valor ${f.valor})`); }
+          let vm = +cur.virtualMult || 0;
+          // Virtual antigua sin multiplicador: se convierte con el suelo actual.
+          if (!vm && +cur.virtual > 0 && f.suelo) { vm = +cur.virtual / f.suelo; extra.virtualMult = vm; }
+          if (vm && f.suelo) {
+            const v = virtualFrom(f.suelo, cur.sueloVirtual, vm);
+            if (v !== +cur.virtual) { extra.virtual = v; console.log(`Virtual de ${f.nombre}: ${cur.virtual} → ${v} (suelo ${f.suelo} × ${vm.toFixed(3)})`); }
           }
           await ref.set({ ...base, ...extra }, { merge: true });
         }

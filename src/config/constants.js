@@ -6,6 +6,13 @@ export const SELF_VALIDATORS = [];
 
 // Mister: cada 1 € pagado sube la cláusula 2,5 € (sale de las capturas del juego).
 export const DEFAULT_RATIO = 2.5;
+// Multiplicador de cláusula en Mister: base ×1,5, +0,5 por salto, tope gratis ×4 (5 saltos).
+// La app solo permite subir de forma virtual a jugadores que ya están en el tope gratis.
+export const BASE_MULT = 1.5;
+export const STEP_MULT = 0.5;
+export const MAX_FREE_MULT = 4;
+export const MAX_VIRTUAL_STEPS = 10;
+
 // Puja máxima = saldo + 25 % del valor del equipo.
 export const DEBT_FRACTION = 0.25;
 

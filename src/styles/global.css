@@ -56,3 +56,8 @@ select.auto{width:auto}
 .edit-real{background:var(--panel2);border-radius:14px;padding:4px 14px 14px;margin-top:6px}
 .squad-fin{margin:-4px 0 6px}
 main{display:block}
+.tag.c{background:rgba(90,169,255,.15);color:#5aa9ff;vertical-align:middle;font-size:12px}
+.stepper{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:10px;align-items:center;margin-top:4px}
+.stepper .btn{font-size:24px;padding:6px 0}
+.stepper-v{text-align:center;background:var(--panel2);border-radius:12px;padding:8px}
+.stepper-v b{display:block;font:700 22px "Barlow Condensed"}

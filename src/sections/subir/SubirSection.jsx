@@ -1,55 +1,61 @@
-// Pedir una subida virtual de la cláusula de un jugador propio.
+// Subida virtual: solo para jugadores que ya están en el tope gratis de Mister (×4).
 import { useState } from "react";
 import { Card, Empty } from "../../components/Card.jsx";
 import { FundsCheck, useFundsState } from "../../components/FundsCheck.jsx";
-import { MoneyInput } from "../../components/MoneyInput.jsx";
 import { NeedIdentity } from "../../components/NeedIdentity.jsx";
-import { Segmented } from "../../components/Segmented.jsx";
-import { calcSubida, effectiveClause, validatorsFor } from "../../lib/clauses.js";
-import { displayName, formatMoney, formatRatio, parseAmount } from "../../lib/format.js";
+import { MAX_FREE_MULT, STEP_MULT } from "../../config/constants.js";
+import { calcSubida, effectiveClause, freeStepsTotal, validatorsFor, virtualBlockReason } from "../../lib/clauses.js";
+import { displayName, formatMoney, formatRatio } from "../../lib/format.js";
 import { requestSubida } from "../../services/operations.js";
 import { useAction } from "../../hooks/useAction.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
+import { StepPicker } from "./StepPicker.jsx";
 import { SubidaResult } from "./SubidaResult.jsx";
 
-const MODES = [{ value: "objetivo", label: "Cláusula objetivo" }, { value: "pago", label: "Lo que pago" }];
-
-function SubidaForm({ me, squad, onDone }) {
+function SubidaForm({ me, eligible, onDone }) {
   const { ratio, pending } = useLiga();
-  const [playerId, setPlayerId] = useState(squad[0].id);
-  const [mode, setMode] = useState("objetivo");
-  const [amount, setAmount] = useState("");
+  const [playerId, setPlayerId] = useState(eligible[0].id);
+  const [steps, setSteps] = useState(1);
   const [funds, setFunds] = useState({ saldo: "", valor: "" });
   const budget = useFundsState(me, funds, setFunds);
   const { run, busy } = useAction();
 
-  const player = squad.find(p => p.id === playerId) || squad[0];
-  const calc = calcSubida({ player, mode, amount: parseAmount(amount), ratio, budget });
+  const player = eligible.find(p => p.id === playerId) || eligible[0];
+  const calc = calcSubida({ player, steps, ratio, budget });
   const validators = validatorsFor({ solicitante: me }).map(displayName).join(" o ");
 
   const submit = async () => {
-    const ok = await run(() => requestSubida({ player, me, calc, pending }), "Enviado. Falta que un admin lo valide");
-    if (ok) { setAmount(""); onDone(); }
+    const ok = await run(() => requestSubida({ player, me, calc, steps, pending }), "Enviado. Falta que un admin lo valide");
+    if (ok) { setSteps(1); onDone(); }
   };
 
   return (
     <Card title="Subir cláusula virtual">
-      <label htmlFor="sb-player">Jugador</label>
-      <select id="sb-player" value={player.id} onChange={e => { setPlayerId(e.target.value); setAmount(""); }}>
-        {squad.map(p => <option key={p.id} value={p.id}>{p.nombre} · {formatMoney(effectiveClause(p))}</option>)}
+      <label htmlFor="sb-player">Jugador en el tope gratis de Mister</label>
+      <select id="sb-player" value={player.id} onChange={e => { setPlayerId(e.target.value); setSteps(1); }}>
+        {eligible.map(p => <option key={p.id} value={p.id}>{p.nombre} · {formatMoney(effectiveClause(p))}</option>)}
       </select>
-      <Segmented options={MODES} value={mode} onChange={m => { setMode(m); setAmount(""); }} />
-      <MoneyInput
-        id="sb-amount"
-        label={mode === "pago" ? "Dinero que quiero invertir" : "Cláusula a la que quiero llegar"}
-        value={amount}
-        onChange={setAmount}
-        placeholder={mode === "pago" ? "500.000" : "3.000.000"}
-      />
-      <SubidaResult calc={calc} budget={budget} typed={!!parseAmount(amount)} />
+      <label>Saltos de +{formatRatio(STEP_MULT)} sobre el multiplicador</label>
+      <StepPicker steps={steps} setSteps={setSteps} multFrom={calc.multFrom} />
+      <SubidaResult calc={calc} budget={budget} />
       <FundsCheck idPrefix="sb" funds={funds} setFunds={setFunds} />
       <div className="btns"><button className="btn ok" disabled={!calc.valid || busy} onClick={submit}>Pedir validación</button></div>
-      <div className="note">Cada 1 € pagado sube {formatRatio(ratio)} € de cláusula, igual que en Mister. Lo valida {validators} después de quitarte el dinero en Mister.</div>
+      <div className="note">Igual que en Mister: cada salto suma +{formatRatio(STEP_MULT)} al multiplicador y cada 1 € pagado sube {formatRatio(ratio)} € de cláusula. La virtual sigue al precio del jugador. Lo valida {validators} después de quitarte el dinero en Mister.</div>
+    </Card>
+  );
+}
+
+function NotEligible({ players }) {
+  if (!players.length) return null;
+  return (
+    <Card title="Aún pueden subir gratis en Mister">
+      <div className="sub">La app es solo para jugadores en el tope gratis (×{MAX_FREE_MULT}, {freeStepsTotal} saltos). Estos súbelos primero en Mister:</div>
+      {players.map(p => (
+        <div className="pl row" key={p.id}>
+          <div className="pn">{p.nombre}</div>
+          <span className="sub">{virtualBlockReason(p)?.split(":")[0]}</span>
+        </div>
+      ))}
     </Card>
   );
 }
@@ -57,11 +63,16 @@ function SubidaForm({ me, squad, onDone }) {
 export function SubirSection({ goTo }) {
   const { me, players } = useLiga();
   const squad = players.filter(p => p.dueno === me);
+  const eligible = squad.filter(p => !virtualBlockReason(p));
+  const rest = squad.filter(p => virtualBlockReason(p));
   return (
     <NeedIdentity>
-      {squad.length
-        ? <SubidaForm me={me} squad={squad} onDone={() => goTo("pendientes")} />
-        : <Empty>No tienes jugadores registrados.</Empty>}
+      {!squad.length && <Empty>No tienes jugadores registrados.</Empty>}
+      {squad.length > 0 && !eligible.length && (
+        <Empty>Ninguno de tus jugadores está en el tope gratis de Mister (×{MAX_FREE_MULT}). Mientras puedas subirlos gratis, hazlo en Mister.</Empty>
+      )}
+      {eligible.length > 0 && <SubidaForm me={me} eligible={eligible} onDone={() => goTo("pendientes")} />}
+      <NotEligible players={rest} />
     </NeedIdentity>
   );
 }

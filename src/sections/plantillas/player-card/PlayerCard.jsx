@@ -29,7 +29,7 @@ function Side({ player }) {
 function Main({ player, delta }) {
   return (
     <div>
-      <div className="pc-n">{player.nombre}</div>
+      <div className="pc-n">{player.nombre}{player.cedido && <> <span className="tag c">cedido</span></>}</div>
       {!!player.valor && <div className="pc-v">€ {formatMoney(player.valor)} <Trend delta={delta} /></div>}
       {player.misterId && (
         <span className="pc-a"><b>{formatDecimal(player.media)}</b><StreakBars streak={player.racha} /></span>

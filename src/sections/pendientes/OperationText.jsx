@@ -1,10 +1,13 @@
 // Descripción en una frase de una subida o un clausulazo.
-import { displayName, formatMoney } from "../../lib/format.js";
+import { displayName, formatDecimal, formatMoney } from "../../lib/format.js";
 
 export function OperationText({ op }) {
   if (op.tipo === "subida") {
     return (
-      <p>{displayName(op.solicitante)} sube a <b>{op.jugador}</b> de {formatMoney(op.desde)} a <b>{formatMoney(op.hasta)}</b>. Quitarle <b>{formatMoney(op.coste)}</b>.</p>
+      <p>
+        {displayName(op.solicitante)} sube a <b>{op.jugador}</b> de {formatMoney(op.desde)} a <b>{formatMoney(op.hasta)}</b>
+        {op.multHasta ? ` (×${formatDecimal(op.multDesde, 2)} → ×${formatDecimal(op.multHasta, 2)})` : ""}. Quitarle <b>{formatMoney(op.coste)}</b>.
+      </p>
     );
   }
   return (

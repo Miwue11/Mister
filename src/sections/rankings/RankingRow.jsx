@@ -14,6 +14,7 @@ export function RankingRow({ index, player, value, detail }) {
             {player.nombre}
             {+player.blindaje > 0 && <> <span className="tag b">blindado</span></>}
             {hasVirtual(player) && <> <span className="tag v">virtual</span></>}
+            {player.cedido && <> <span className="tag c">cedido</span></>}
           </div>
           <div className="sub">{displayName(player.dueno)}{POSITIONS[player.posicion] ? ` · ${POSITIONS[player.posicion]}` : ""} · {detail}</div>
         </div>
