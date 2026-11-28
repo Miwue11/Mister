@@ -155,6 +155,7 @@ async function main() {
     const owned = pool.filter(p => p && p.id && ids.has(String(p.id_uc || "")));
     console.log(`Jugadores en la competición: ${pool.length}, con dueño en la liga: ${owned.length}`);
 
+    if (process.env.DIAG) for (const p of owned) console.log(`DIAG ratio ${p.name}: valor ${p.value} · cláusula ${p.clause} · x${(p.clause / p.value).toFixed(4)} · prev ${p.prev_value}`);
     const found = [];
     for (const p of owned) {
       // El listado ya trae la cláusula; solo se pregunta jugador a jugador si falta.
