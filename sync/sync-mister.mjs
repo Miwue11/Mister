@@ -190,6 +190,8 @@ async function main() {
         puntos: f.puntos, media: f.media, blindaje: f.blindaje, posicion: f.posicion,
         valorPrev: f.valorPrev, escudo: f.escudo, racha: f.racha, sync: now };
       if (f.clause) base.real = f.clause;
+      if (process.env.DIAG && cur && cur.dueno === dueno && (cur.real !== base.real || cur.valor !== base.valor))
+        console.log(`DIAG cambio ${f.nombre}: cláusula ${cur.real} → ${base.real} · valor ${cur.valor} → ${base.valor} · virtual ${cur.virtual || 0} · último sync ${new Date(cur.sync || 0).toISOString()}`);
       if (cur) {
         if (cur.dueno !== dueno) { await ref.set({ ...base, virtual: 0, act: now }, { merge: true }); cambios++; }
         else await ref.set(base, { merge: true });
