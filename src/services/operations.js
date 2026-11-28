@@ -1,7 +1,7 @@
 // Peticiones de subida y clausulazo, y su validación por los admins.
 import { addDoc, collection, doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "../config/firebase.js";
-import { effectiveClause, validatorsFor } from "../lib/clauses.js";
+import { effectiveClause, linkedMultiplier, scaledVirtual, validatorsFor } from "../lib/clauses.js";
 import { UserError } from "../lib/errors.js";
 
 const opRef = id => doc(db, "operaciones", id);
@@ -15,7 +15,7 @@ export async function requestSubida({ player, me, calc, pending }) {
   assertNoPending(pending, player.id);
   await addDoc(collection(db, "operaciones"), {
     tipo: "subida", jugadorId: player.id, jugador: player.nombre, solicitante: me,
-    desde: calc.from, hasta: calc.to, coste: calc.cost, estado: "pendiente", creado: Date.now()
+    desde: calc.from, hasta: calc.to, coste: calc.cost, valor: +player.valor || 0, estado: "pendiente", creado: Date.now()
   });
 }
 
@@ -27,10 +27,21 @@ export async function requestClausulazo({ player, me, calc, pending }) {
   });
 }
 
+// Si la cláusula de Mister va ligada al precio, la virtual se guarda como multiplicador del valor
+// y sigue al precio igual que la de Mister. Si es fija, la virtual también es fija.
 async function applySubida(op, player) {
-  if (player.dueno !== op.solicitante || effectiveClause(player) !== op.desde)
-    throw new UserError("La cláusula o el dueño han cambiado desde la petición: recházala y que la pidan otra vez");
-  await updateDoc(playerRef(op.jugadorId), { virtual: op.hasta, act: Date.now() });
+  if (player.dueno !== op.solicitante) throw new UserError("El jugador ha cambiado de dueño: recházala");
+  const valorNow = +player.valor || 0;
+  const valorThen = +op.valor || valorNow;
+  const linked = linkedMultiplier(+player.real || 0, valorNow);
+  if (linked && valorThen > 0) {
+    const virtualMult = op.hasta / valorThen;
+    await updateDoc(playerRef(op.jugadorId), { virtual: scaledVirtual(valorNow, virtualMult), virtualMult, act: Date.now() });
+    return;
+  }
+  if (effectiveClause(player) !== op.desde)
+    throw new UserError("La cláusula ha cambiado desde la petición: recházala y que la pidan otra vez");
+  await updateDoc(playerRef(op.jugadorId), { virtual: op.hasta, virtualMult: null, act: Date.now() });
 }
 
 // La sincronización con Mister puede haber movido ya el jugador al comprador.
@@ -39,7 +50,7 @@ async function applyClausulazo(op, player, newReal) {
   if (player.dueno !== op.vendedor && !alreadyMoved)
     throw new UserError(`El jugador ya no es del vendedor: recházala`);
   const real = newReal || (alreadyMoved ? +player.real : op.real);
-  await updateDoc(playerRef(op.jugadorId), { dueno: op.solicitante, real, virtual: 0, act: Date.now() });
+  await updateDoc(playerRef(op.jugadorId), { dueno: op.solicitante, real, virtual: 0, virtualMult: null, act: Date.now() });
 }
 
 export async function validateOperation(op, me, newReal = 0) {

@@ -85,6 +85,24 @@ async function clauseOf(id) {
   return { clause: Number.isFinite(v) && v > 0 ? Math.round(v) : null, owner: d?.owner?.id != null ? String(d.owner.id) : null };
 }
 
+// Igual que en la app (src/lib/clauses.js): ¿la cláusula de Mister es valor × multiplicador redondo?
+function linkedMultiplier(real, valor) {
+  if (!(real > 0) || !(valor > 0)) return null;
+  const m = Math.round((real / valor) * 4) / 4;
+  return Math.abs(real - valor * m) <= 2 ? m : null;
+}
+
+// Multiplicador de una virtual guardada antes de que existiera virtualMult:
+// se reconstruye con la última subida validada (hasta/desde) sobre el multiplicador actual de Mister.
+function legacyVirtualMult(cur, f, ops) {
+  const linked = linkedMultiplier(f.clause, f.valor);
+  if (!linked) return null;
+  const last = ops.filter(o => o.jugadorId === "m" + f.id && o.tipo === "subida" && o.estado === "validada")
+    .sort((a, b) => (b.resuelto || 0) - (a.resuelto || 0))[0];
+  if (!last || !(last.desde > 0) || +cur.virtual !== +last.hasta) return null;
+  return linked * (last.hasta / last.desde);
+}
+
 function autoMap(managers, saved) {
   const map = { ...saved };
   const used = new Set(Object.values(map));
@@ -175,6 +193,7 @@ async function main() {
     const jSnap = await db.collection("jugadores").get();
     const existing = new Map(jSnap.docs.map(d => [d.id, d.data()]));
     const pend = (await db.collection("operaciones").where("estado", "==", "pendiente").get()).docs;
+    const validated = (await db.collection("operaciones").where("estado", "==", "validada").get()).docs.map(d => d.data());
     const pendIds = new Set(pend.map(d => d.data().jugadorId));
     const now = Date.now();
     let nuevos = 0, cambios = 0, sinDueno = 0;
@@ -194,8 +213,20 @@ async function main() {
       if (process.env.DIAG && cur && cur.dueno === dueno && (cur.real !== base.real || cur.valor !== base.valor))
         console.log(`DIAG cambio ${f.nombre}: cláusula ${cur.real} → ${base.real} · valor ${cur.valor} → ${base.valor} · virtual ${cur.virtual || 0} · último sync ${new Date(cur.sync || 0).toISOString()}`);
       if (cur) {
-        if (cur.dueno !== dueno) { await ref.set({ ...base, virtual: 0, act: now }, { merge: true }); cambios++; }
-        else await ref.set(base, { merge: true });
+        if (cur.dueno !== dueno) { await ref.set({ ...base, virtual: 0, virtualMult: null, act: now }, { merge: true }); cambios++; }
+        else {
+          const extra = {};
+          let mult = +cur.virtualMult || 0;
+          if (!mult && +cur.virtual > 0) {
+            mult = legacyVirtualMult(cur, f, validated) || 0;
+            if (mult) { extra.virtualMult = mult; console.log(`Virtual de ${f.nombre} pasa a ir ligada al precio: ×${mult.toFixed(3)}`); }
+          }
+          if (mult && f.valor > 0) {
+            const v = Math.round(f.valor * mult);
+            if (v !== +cur.virtual) { extra.virtual = v; console.log(`Virtual de ${f.nombre}: ${cur.virtual} → ${v} (valor ${f.valor})`); }
+          }
+          await ref.set({ ...base, ...extra }, { merge: true });
+        }
         continue;
       }
       // ¿Ya estaba metido a mano? Se pasa su cláusula virtual al registro sincronizado.
