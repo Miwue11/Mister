@@ -173,6 +173,21 @@ async function main() {
     const owned = pool.filter(p => p && p.id && ids.has(String(p.id_uc || "")));
     console.log(`Jugadores en la competición: ${pool.length}, con dueño en la liga: ${owned.length}`);
 
+    if (process.env.DIAG) {
+      const u = stHtml.match(/_FG_user\s*=\s*\{[\s\S]{0,30000}?\};/);
+      const keys = ["type","mode","clauses","clauses_block","clauses_signs","clauses_gameweek","clauses_daily","max_inbound_clauses","clauses_max","clauses_min","clause_increase","clauses_increase","clause_limit","max_debt","show_balances","loans","loans_floor","market_speed","market_stay","transfer_wait","direct_transfer","sale_limit","custom_rules"];
+      for (const k of keys) { const m = u && u[0].match(new RegExp('["\']?' + k + '["\']?\\s*:\\s*([^,}\\n]{1,120})')); if (m) console.log("DIAG regla", k, "=", m[1].trim()); }
+      const ck = u ? [...new Set([...u[0].matchAll(/["']?([a-zA-Z_]*claus[a-zA-Z_]*)["']?\s*:/gi)].map(m => m[1]))] : [];
+      console.log("DIAG claves con 'claus':", ck.join(","));
+      for (const name of ["Ángel Fortuño", "Alex Remiro", "Alex Baena", "Rodrygo"]) {
+        const pl = pool.find(x => x.name === name);
+        if (!pl) continue;
+        const raw = await ajax("/ajax/player-community-info", { id_player: pl.id });
+        const d = raw && typeof raw.data === "object" ? raw.data : raw;
+        const safe = JSON.stringify({ clause: d?.clause, keys: Object.keys(d || {}) }).slice(0, 1200);
+        console.log("DIAG ficha", name, safe);
+      }
+    }
     if (process.env.DIAG) for (const p of owned) console.log(`DIAG ratio ${p.name}: valor ${p.value} · cláusula ${p.clause} · x${(p.clause / p.value).toFixed(4)} · prev ${p.prev_value}`);
     const found = [];
     for (const p of owned) {
