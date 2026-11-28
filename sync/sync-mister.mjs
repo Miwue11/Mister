@@ -179,12 +179,12 @@ async function main() {
       for (const k of keys) { const m = u && u[0].match(new RegExp('["\']?' + k + '["\']?\\s*:\\s*([^,}\\n]{1,120})')); if (m) console.log("DIAG regla", k, "=", m[1].trim()); }
       const ck = u ? [...new Set([...u[0].matchAll(/["']?([a-zA-Z_]*claus[a-zA-Z_]*)["']?\s*:/gi)].map(m => m[1]))] : [];
       console.log("DIAG claves con 'claus':", ck.join(","));
-      for (const name of ["Ángel Fortuño", "Alex Remiro", "Alex Baena", "Rodrygo"]) {
+      for (const name of ["Félix Correia", "Álvaro Valles", "Angeliño", "Kylian Mbappé", "Valentin Rosier", "Diego Rico", "Lucas Torró"]) {
         const pl = pool.find(x => x.name === name);
         if (!pl) continue;
         const raw = await ajax("/ajax/player-community-info", { id_player: pl.id });
         const d = raw && typeof raw.data === "object" ? raw.data : raw;
-        const safe = JSON.stringify({ clause: d?.clause, keys: Object.keys(d || {}) }).slice(0, 1200);
+        const c = d?.clause || {}; const safe = `valor ${d?.value} · suelo ${c.floor} · mult ${c.multiplier} · default ${c.default} · cláusula ${c.value} · % ${c.percentage} · tier ${c.tier} · transfer ${JSON.stringify(d?.transfer || null).slice(0, 200)}`;
         console.log("DIAG ficha", name, safe);
       }
     }
