@@ -207,9 +207,9 @@ input:focus,select:focus,button:focus-visible{outline-color:var(--accent)}
 .meter div{background:var(--accent)}
 .star,.gw-stars,.ideal-t{color:#b8860b}
 /* Color de cada miembro */
-.tag.own{background:color-mix(in srgb,var(--mc,#8a6b70) 18%,var(--mix-bg));color:color-mix(in srgb,var(--mc,#8a6b70) 78%,var(--mix-ink))}
+.tag.own{background:color-mix(in srgb,var(--mc,#8a6b70) 24%,var(--mix-bg));color:color-mix(in srgb,var(--mc,#8a6b70) 78%,var(--mix-ink))}
 .mp.mine .mp-name{color:color-mix(in srgb,var(--mc) 80%,var(--mix-ink))}
-.lpc{background:color-mix(in srgb,var(--mc,#8a6b70) 16%,var(--mix-bg))}
+.lpc{background:color-mix(in srgb,var(--mc,#8a6b70) 22%,var(--mix-bg));box-shadow:inset 4px 0 0 var(--mc,transparent)}
 .lpc-owner{color:color-mix(in srgb,var(--mc,#8a6b70) 78%,var(--mix-ink))}
 .lpc:focus-visible{outline-color:var(--mc)}
 .gw-score{border-left:4px solid var(--mc,var(--line))}
@@ -234,6 +234,6 @@ html[data-theme="dark"] .ev-goal{background:rgba(124,196,238,.15);color:#7cc4ee}
 html[data-theme="dark"] .ev-yellow{background:rgba(243,211,107,.15);color:#f3d36b}html[data-theme="dark"] .ev-red,html[data-theme="dark"] .ev-bad{background:rgba(255,122,144,.15);color:#ff7a90}
 html[data-theme="dark"] .star,html[data-theme="dark"] .gw-stars,html[data-theme="dark"] .ideal-t{color:#f0bf62}
 html[data-theme="dark"] .tok .tag.own{background:color-mix(in srgb,var(--mc) 80%,#000);color:#fff}
-html[data-theme="dark"] .lpc{background:color-mix(in srgb,var(--mc,#8a6b70) 22%,var(--mix-bg))}
+html[data-theme="dark"] .lpc{background:color-mix(in srgb,var(--mc,#8a6b70) 28%,var(--mix-bg))}
 .theme-pick{margin-top:10px}
 .seg.seg3{grid-template-columns:repeat(3,1fr)}
