@@ -12,16 +12,17 @@ self.addEventListener("push", e => {
     tag: m.tag || undefined,
     icon: "icon-192.png",
     badge: "icon-192.png",
-    data: { tab: m.tab || "" }
+    data: { tab: m.tab || "", url: m.url || "" }
   }));
 });
 
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const tab = e.notification.data?.tab;
-  const url = new URL(tab ? `./?tab=${tab}` : "./", self.registration.scope).href;
+  // Los avisos del juego (Mister-Juego) traen su propia dirección.
+  const url = e.notification.data?.url || new URL(tab ? `./?tab=${tab}` : "./", self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
-    for (const c of list) if (c.url.startsWith(self.registration.scope)) return c.navigate(url).then(w => (w || c).focus());
+    for (const c of list) if (c.url.startsWith(new URL(url).origin + new URL(url).pathname.replace(/[^/]*$/, ""))) return c.navigate(url).then(w => (w || c).focus());
     return self.clients.openWindow(url);
   }));
 });
