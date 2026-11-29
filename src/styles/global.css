@@ -147,3 +147,8 @@ details.ideal summary::-webkit-details-marker{display:none}
 .pb-live{box-shadow:0 0 0 2px var(--ok);animation:pbLive 1.6s ease-in-out infinite}
 @keyframes pbLive{50%{box-shadow:0 0 0 2px rgba(32,211,140,.15)}}
 .live-txt{color:var(--ok);font-weight:600}
+/* Partido por líneas: portero, defensas, centrocampistas y delanteros */
+.mt-sum{margin-left:auto;font:700 16px "Barlow Condensed";color:var(--mut)}
+.mt-line{margin-top:8px}
+.mt-line-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:4px 0;border-bottom:1px solid var(--line)}
+.mt-line-h b{margin-left:auto;font:700 14px "Barlow Condensed";color:var(--ink)}
