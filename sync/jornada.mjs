@@ -1,10 +1,13 @@
-// Jornada de Mister: partidos en directo, puntos por jugador y alineación de cada mánager.
-// Se ejecuta cada 10 minutos (sync-jornada.yml). Solo lectura en Mister.
+// Jornada de Mister: partidos en directo, puntos por jugador, alineación de cada mánager,
+// once ideal, premios y archivo de jornadas pasadas. Se ejecuta cada 5 minutos (sync-jornada.yml).
+// Solo lectura en Mister.
 import { ajax, getHtml, hasCookie, sleep, unwrap } from "./lib/mister-client.mjs";
 import { initDb } from "./lib/firebase.mjs";
+import { notifyGameweekStart, notifyOperations, notifyPrizes } from "./lib/avisos.mjs";
 
 const num = v => (v === null || v === undefined || v === "" || v === "-" || v === "?" || isNaN(+v) ? null : +v);
-const EVENT_KEYS = new Set(["goal", "assist", "penalty", "penalty_saved", "penalty_failed", "own_goal", "yellow", "second_yellow", "red", "sub_in", "sub_out", "saves"]);
+const EVENT_KEYS = new Set(["goal", "assist", "penalty", "penalty_saved", "saved_penalty", "penalty_failed", "missed_penalty", "own_goal", "yellow", "second_yellow", "double", "red", "sub_in", "sub_out", "saves"]);
+const BACKFILL_PER_RUN = 2;
 
 const slimEvents = events =>
   Array.isArray(events) ? events.filter(e => EVENT_KEYS.has(e?.category)).map(e => ({ c: e.category, m: num(e.minute) })) : [];
@@ -41,23 +44,31 @@ async function currentGameweekId() {
   return id;
 }
 
-// Nombre de mánager en Mister → miembro de la app.
-function memberResolver(estado, mapa) {
+async function leagueContext(db) {
+  const [estadoSnap, mapaSnap] = await Promise.all([db.doc("mister/estado").get(), db.doc("mister/mapa").get()]);
+  const estado = estadoSnap.exists ? estadoSnap.data() : {};
+  const mapa = mapaSnap.exists ? mapaSnap.data().mapa || {} : {};
   const byName = {};
-  for (const m of estado?.managers || []) if (mapa[m.id]) byName[m.name] = mapa[m.id];
-  return name => byName[name] || null;
+  for (const m of estado.managers || []) if (mapa[m.id]) byName[m.name] = mapa[m.id];
+  return { estado, mapa, memberOf: name => byName[name] || null };
 }
 
-function buildMatches(gw, memberOf) {
+// Dueño (miembro de la app) de cada jugador alineado en la jornada.
+function ownersOf(gw, memberOf) {
+  const owners = {};
+  for (const block of Object.values(gw.players || {}))
+    for (const team of Object.values(block?.league || {}))
+      for (const [manager, list] of Object.entries(team || {}))
+        for (const p of list || []) { const m = memberOf(manager); if (m) owners[String(p.id)] = m; }
+  return owners;
+}
+
+function buildMatches(gw, owners) {
   return (gw.games || []).map(g => {
     const block = gw.players?.[g.id] || {};
-    const owners = {};
-    for (const team of Object.values(block.league || {}))
-      for (const [manager, list] of Object.entries(team || {}))
-        for (const p of list || []) { const m = memberOf(manager); if (m) owners[p.id] = m; }
     const jugadores = {};
     for (const [teamId, list] of Object.entries(block.all || {}))
-      jugadores[teamId] = (list || []).map(p => ({ ...slimPlayer(p), dueno: owners[p.id] || null }));
+      jugadores[teamId] = (list || []).map(p => ({ ...slimPlayer(p), dueno: owners[String(p.id)] || null }));
     return {
       id: String(g.id),
       local: num(g.id_home), visitante: num(g.id_away),
@@ -68,16 +79,30 @@ function buildMatches(gw, memberOf) {
   }).sort((a, b) => a.ts - b.ts);
 }
 
-function flattenLineup(lineup) {
+// Once ideal de la jornada según Mister (best_lineup), con el dueño si es de la liga.
+function buildIdeal(gw, owners) {
+  const sel = gw.best_lineup?.selection;
+  if (!sel?.cards?.length) return null;
+  return {
+    formacion: sel.formation || null, puntos: num(sel.score), valor: num(sel.marketValue),
+    jugadores: sel.cards.map(c => ({
+      id: String(c.cardId), nombre: c.cardName || "", pos: num(c.position), pts: num(c.score),
+      equipo: num(c.teamId), valor: num(c.marketValue), dueno: owners[String(c.cardId)] || null
+    }))
+  };
+}
+
+function flattenLineup(lineup, ideal) {
   const rows = [];
   for (const [pos, slots] of Object.entries(lineup?.positions || {})) {
     if (pos === "count" || !slots || typeof slots !== "object") continue;
-    for (const p of Object.values(slots)) if (p && p.id) rows.push({ ...slimPlayer(p), pos: num(p.position) ?? num(pos), foto: p.photoUrl || null, escudo: p.teamLogoUrl || null });
+    for (const p of Object.values(slots)) if (p && p.id)
+      rows.push({ ...slimPlayer(p), pos: num(p.position) ?? num(pos), foto: p.photoUrl || null, escudo: p.teamLogoUrl || null, ideal: ideal.has(String(p.id)) });
   }
   return rows;
 }
 
-async function readManager(managerId, gwId) {
+async function readManager(managerId, gwId, ideal) {
   const u = unwrap(await ajax("/ajax/sw/users", { post: "users", id: managerId, gameweek: gwId }));
   const numberOf = Object.fromEntries((u.gameWeeks || []).map(w => [String(w.id), w.number]));
   const historial = Object.values(u.userGameWeeks || {})
@@ -91,49 +116,128 @@ async function readManager(managerId, gwId) {
     formacion: thisGw.formation || null,
     total: num(u.season?.points) ?? null,
     media: num(u.season?.avg) ?? null,
-    alineacion: flattenLineup(u.lineup),
+    alineacion: flattenLineup(u.lineup, ideal),
     banquillo: (u.bench || []).map(p => ({ ...slimPlayer(p), foto: p.photoUrl || null, escudo: p.teamLogoUrl || null })),
     historial
   };
 }
 
-export async function syncJornada(db) {
-  const gwId = await currentGameweekId();
+// Lee una jornada completa (partidos, once ideal y equipos de la liga).
+async function readGameweek(gwId, ctx) {
   const gw = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: gwId }));
   const status = gw.gameweekStatus || {};
-  const [estadoSnap, mapaSnap] = await Promise.all([db.doc("mister/estado").get(), db.doc("mister/mapa").get()]);
-  const estado = estadoSnap.exists ? estadoSnap.data() : {};
-  const mapa = mapaSnap.exists ? mapaSnap.data().mapa || {} : {};
-  const now = Date.now();
-
-  await db.doc("jornada/actual").set({
-    gwId, numero: status.gameweek ?? null, estado: status.status || null, enDirecto: !!status.isLive,
-    inicio: status.firstMatchDate || null, fin: status.lastMatchDate || null,
-    partidos: buildMatches(gw, memberResolver(estado, mapa)), actualizado: now
-  });
-
+  const owners = ownersOf(gw, ctx.memberOf);
+  const ideal = buildIdeal(gw, owners);
+  const idealIds = new Set((ideal?.jugadores || []).map(p => p.id));
   const equipos = {};
-  for (const m of estado.managers || []) {
-    const member = mapa[m.id];
+  for (const m of ctx.estado.managers || []) {
+    const member = ctx.mapa[m.id];
     if (!member) continue;
-    try { equipos[member] = { manager: m.name, ...(await readManager(m.id, gwId)) }; }
+    try { equipos[member] = { manager: m.name, ...(await readManager(m.id, gwId, idealIds)) }; }
     catch (e) { console.warn(`Alineación de ${m.name}: ${e.message}`); }
     await sleep(300);
   }
-  await db.doc("jornada/equipos").set({ gwId, numero: status.gameweek ?? null, equipos, actualizado: now });
+  for (const e of Object.values(equipos)) e.enIdeal = (e.alineacion || []).filter(p => p.ideal).length;
+  return { gw, status, partidos: buildMatches(gw, owners), ideal, equipos };
+}
+
+export async function syncJornada(db) {
+  const ctx = await leagueContext(db);
+  const gwId = await currentGameweekId();
+  const { gw, status, partidos, ideal, equipos } = await readGameweek(gwId, ctx);
+  const now = Date.now();
+  const numero = status.gameweek ?? null;
+
+  await db.doc("jornada/actual").set({
+    gwId, numero, estado: status.status || null, enDirecto: !!status.isLive,
+    inicio: status.firstMatchDate || null, fin: status.lastMatchDate || null,
+    partidos, ideal, actualizado: now
+  });
+  await db.doc("jornada/equipos").set({ gwId, numero, equipos, actualizado: now });
+  if (numero) await db.doc("jornadas/" + numero).set({ gwId, numero, estado: status.status || null, partidos, ideal, equipos, actualizado: now }, { merge: true });
+
   const live = (gw.games || []).filter(g => !["played", "fixture"].includes(g.status)).length;
-  console.log(`Jornada ${status.gameweek} (${status.status}): ${gw.games?.length || 0} partidos, ${live} en juego, ${Object.keys(equipos).length} equipos`);
+  console.log(`Jornada ${numero} (${status.status}): ${gw.games?.length || 0} partidos, ${live} en juego, ${Object.keys(equipos).length} equipos`);
+
+  const firstTs = Math.min(...partidos.map(p => p.ts).filter(Boolean));
+  if (Number.isFinite(firstTs)) await notifyGameweekStart(db, { numero, start: firstTs }).catch(e => console.warn("Aviso de inicio:", e.message));
+
+  await backfill(db, ctx, gw.gameweeks || [], numero);
+  return { numero, gameweeks: gw.gameweeks || [] };
+}
+
+// Guarda poco a poco las jornadas ya jugadas que aún no están en Firestore.
+async function backfill(db, ctx, gameweeks, current) {
+  const have = new Set((await db.collection("jornadas").select("cerrada").get()).docs.filter(d => d.data().cerrada).map(d => d.id));
+  const todo = gameweeks.filter(w => w.status === "finished" && w.gameweek !== current && !have.has(String(w.gameweek))).slice(0, BACKFILL_PER_RUN);
+  for (const w of todo) {
+    try {
+      const { status, partidos, ideal, equipos } = await readGameweek(String(w.id), ctx);
+      await db.doc("jornadas/" + w.gameweek).set({ gwId: String(w.id), numero: w.gameweek, estado: status.status || "finished", partidos, ideal, equipos, cerrada: true, actualizado: Date.now() }, { merge: true });
+      console.log(`Archivada la jornada ${w.gameweek}`);
+    } catch (e) { console.warn(`Jornada ${w.gameweek}: ${e.message}`); }
+  }
+}
+
+// Premios de fin de jornada que paga Mister (tarjetas gameweek_end del muro de la liga).
+export async function syncPremios(db) {
+  const ctx = await leagueContext(db);
+  await getHtml("/feed");
+  const found = {};
+  for (let offset = 0; offset <= 200; offset += 20) {
+    const j = await ajax("/ajax/feed", { end: false, loading: false, offset, cardsPerPage: 20 });
+    if (j?.status !== "ok" || !Array.isArray(j.data) || !j.data.length) break;
+    for (const c of j.data) {
+      if (c.category !== "gameweek_end") continue;
+      const n = num(c.data?.gameweek);
+      const positions = c.data?.ranking?.ranking?.positions || [];
+      const premios = {};
+      for (const p of positions) {
+        const member = ctx.mapa[String(p.idUc)];
+        if (member) premios[member] = { puesto: num(p.rank), pts: num(p.points), pago: num(p.payment) ?? 0, puntuaron: num(p.scoredLinedUpPlayers) };
+      }
+      if (n && Object.keys(premios).length) found[n] = { premios, fecha: c.created || null };
+    }
+    await sleep(300);
+  }
+  let nuevos = 0;
+  for (const [n, f] of Object.entries(found)) {
+    const ref = db.doc("jornadas/" + n);
+    const snap = await ref.get();
+    const had = snap.exists && snap.data().premios;
+    await ref.set({ numero: +n, premios: f.premios, premiosFecha: f.fecha, cerrada: snap.exists ? !!snap.data().cerrada : false }, { merge: true });
+    if (!had) {
+      nuevos++;
+      // Solo se avisa de premios recientes (menos de 2 días), no de los que se recuperan del historial.
+      if (f.fecha && Date.now() - Date.parse(f.fecha.replace(" ", "T") + "Z") < 2 * 864e5) await notifyPrizes(db, n, f.premios);
+    }
+  }
+  await db.doc("jornada/meta").set({ premiosLeidos: Date.now() }, { merge: true });
+  console.log(`Premios: ${Object.keys(found).length} jornadas en el muro, ${nuevos} nuevas`);
+}
+
+// Los premios llegan horas después de acabar la jornada: se buscan como mucho cada 30 minutos
+// mientras la última jornada acabada no los tenga.
+async function maybePremios(db, gameweeks, current) {
+  const last = gameweeks.filter(w => w.status === "finished" && w.gameweek !== current).map(w => w.gameweek).sort((a, b) => b - a)[0];
+  if (!last) return;
+  const [snap, act] = await Promise.all([db.doc("jornadas/" + last).get(), db.doc("jornada/meta").get()]);
+  if (snap.exists && snap.data().premios) return;
+  if (Date.now() - (act.data()?.premiosLeidos || 0) < 30 * 6e4) return;
+  await syncPremios(db);
 }
 
 async function main() {
   const db = initDb();
   try {
     if (!hasCookie()) throw new Error("Falta el secreto MISTER_COOKIE");
-    await syncJornada(db);
+    const { numero, gameweeks } = await syncJornada(db);
+    await maybePremios(db, gameweeks, numero).catch(e => console.warn("Premios:", e.message));
   } catch (e) {
     console.error("ERROR:", e.message);
     process.exitCode = 1;
   }
+  await notifyOperations(db).catch(e => console.warn("Avisos de operaciones:", e.message));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

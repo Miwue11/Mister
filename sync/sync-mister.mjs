@@ -3,7 +3,9 @@
 // Nunca escribe nada en Mister.
 import { ajax, getHtml, hasCookie, sleep } from "./lib/mister-client.mjs";
 import { initDb } from "./lib/firebase.mjs";
-import { syncLeagueTable } from "./jornada.mjs";
+import { syncLeagueTable, syncPremios } from "./jornada.mjs";
+import { playerInfo } from "./lib/player-info.mjs";
+import { notify } from "./lib/avisos.mjs";
 
 const COMMUNITY = (process.env.MISTER_COMMUNITY_ID || "").trim();
 const MEMBERS = ["Miguel", "Agustin", "Jaime", "Carlos", "David"];
@@ -40,24 +42,6 @@ async function playerPool() {
     await sleep(400);
   }
   return all;
-}
-
-// Ficha de cláusula de Mister: cláusula = suelo × multiplicador.
-// suelo = valor actual, o lo pagado en un clausulazo/cesión si es mayor (mínimo 1.000.000 de cláusula).
-// multiplicador: ×1,5 de base, +0,5 por salto gratis, tope gratis ×4.
-async function clauseOf(id) {
-  const raw = await ajax("/ajax/player-community-info", { id_player: id });
-  const d = raw && typeof raw.data === "object" ? raw.data : raw;
-  const c = d?.clause || {};
-  const num = x => (Number.isFinite(+x) && +x > 0 ? +x : null);
-  return {
-    clause: num(c.value) ? Math.round(+c.value) : null,
-    owner: d?.owner?.id != null ? String(d.owner.id) : null,
-    suelo: num(c.floor),
-    mult: num(c.multiplier),
-    saltos: Number.isFinite(+c.default) ? +c.default : null,
-    cedido: d?.transfer?.origin === "loan"
-  };
 }
 
 // Virtual = max(suelo de Mister, suelo virtual) × multiplicador virtual (misma regla que src/lib/clauses.js).
@@ -147,19 +131,22 @@ async function main() {
       }
     }
     if (process.env.DIAG) for (const p of owned) console.log(`DIAG ratio ${p.name}: valor ${p.value} · cláusula ${p.clause} · x${(p.clause / p.value).toFixed(4)} · prev ${p.prev_value}`);
-    const found = [];
+    const gwSnap = await db.doc("jornada/actual").get();
+    const gwNum = gwSnap.exists ? gwSnap.data().numero ?? null : null;
+    const found = [], fichas = [];
     for (const p of owned) {
-      const c = await clauseOf(p.id).catch(e => {
+      const c = await playerInfo(p.id, gwNum).catch(e => {
         console.warn(`cláusula ${p.id}: ${e.message}`);
         return { clause: Number(p.clause) > 0 ? Math.round(+p.clause) : null, owner: String(p.id_uc), suelo: null, mult: null, saltos: null, cedido: false };
       });
       const owner = c.owner && ids.has(c.owner) ? c.owner : String(p.id_uc);
+      if (c.ficha) fichas.push(["m" + p.id, { nombre: String(p.name || "").trim(), ...c.ficha, sync: Date.now() }]);
       const foto = String(p.photoUrl || p.photo_url || p.photo || "").trim();
       found.push({ id: String(p.id), nombre: String(p.name || "").trim(), owner, clause: c.clause, valor: Number(p.value) || 0,
         puntos: Number(p.points) || 0, media: Number(p.avg) || 0, blindaje: Number(p.shield) || 0, posicion: Number(p.position) || 0,
         valorPrev: Number(p.prev_value) || 0,
         escudo: /^https:\/\//.test(String(p.teamLogoUrl || "")) ? String(p.teamLogoUrl) : (p.id_team ? `https://cdn-mister.mundodeportivo.com/file/cdn-common/teams/${p.id_team}.png` : ""),
-        suelo: c.suelo, mult: c.mult, saltos: c.saltos, cedido: !!c.cedido,
+        suelo: c.suelo, mult: c.mult, saltos: c.saltos, cedido: !!c.cedido, origen: c.origen || null,
         racha: Array.isArray(p.streak) ? p.streak.slice(-5).map(x => (x === "-" || x === null || x === "" || isNaN(+x)) ? null : +x) : [],
         foto: /^https:\/\//.test(foto) ? foto : `https://cdn-mister.mundodeportivo.com/file/cdn-common/players/${p.id}.png` });
       await sleep(300);
@@ -195,7 +182,13 @@ async function main() {
           await ref.set(rest, { merge: true });
           continue;
         }
-        if (cur.dueno !== dueno) { await ref.set({ ...base, virtual: 0, virtualMult: null, sueloVirtual: null, act: now }, { merge: true }); cambios++; }
+        if (cur.dueno !== dueno) {
+          await ref.set({ ...base, virtual: 0, virtualMult: null, sueloVirtual: null, act: now }, { merge: true });
+          cambios++;
+          const how = f.origen === "clause" ? "te ha clausulado a" : f.origen === "loan" ? "se ha llevado cedido a" : "se ha quedado a";
+          await notify(db, [cur.dueno], { title: f.origen === "clause" ? "¡Clausulazo!" : "Cambio de dueño", body: `${dueno} ${how} ${f.nombre}`, tag: "dueno-" + docId, tab: "plantillas" });
+          await notify(db, [dueno], { title: "Nuevo jugador", body: `${f.nombre} ya es tuyo en Mister`, tag: "dueno-" + docId, tab: "plantillas" });
+        }
         else {
           const extra = {};
           let vm = +cur.virtualMult || 0;
@@ -227,7 +220,10 @@ async function main() {
       ok: true, fecha: now, ultimaOk: now, error: null, caduca: tokenExpiry(),
       managers, saldo, jugadores: found.length, sinDueno, nuevos, cambios, quitados
     });
+    for (const [id, ficha] of fichas) await db.doc("fichas/" + id).set(ficha);
+    console.log(`Fichas guardadas: ${fichas.length}`);
     await syncLeagueTable(db).catch(e => console.warn("Tabla de LaLiga no disponible:", e.message));
+    await syncPremios(db).catch(e => console.warn("Premios no disponibles:", e.message));
     console.log(`Hecho: ${nuevos} nuevos, ${cambios} cambios de dueño, ${quitados} quitados, ${sinDueno} de mánagers sin asignar`);
   } catch (e) {
     console.error("ERROR:", e.message);
