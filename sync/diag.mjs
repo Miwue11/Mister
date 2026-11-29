@@ -1,15 +1,24 @@
-// Diagnóstico de solo lectura: tarjetas de fin de jornada del feed de Mister.
-import { getHtml } from "./lib/mister-client.mjs";
-const clean = s => String(s).replace(/[A-Za-z0-9_\-]{32,}/g, "«token»").replace(/\s+/g, " ");
+// Diagnóstico de solo lectura: premios de jornada vs. once ideal y goles.
+import { ajax, getHtml, unwrap, sleep } from "./lib/mister-client.mjs";
 const feed = await getHtml("/feed");
-const idx = [...feed.matchAll(/class="card card-([a-z_]+)/g)];
-console.log("tarjetas:", idx.map(m => m[1]).join(","));
-for (let i = 0; i < idx.length; i++) {
-  const type = idx[i][1];
-  const p = feed.slice(idx[i].index, idx[i + 1]?.index ?? idx[i].index + 20000);
-  if (!["gameweek_end", "payment", "gameweek_start"].includes(type)) continue;
-  const html = p.slice(0, 20000);
-  const text = html.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, "\n").split("\n").map(s => s.trim()).filter(Boolean);
-  console.log(`== ${type} ==\n` + clean(text.join(" ¦ ")).slice(0, 3500));
-  if (type === "gameweek_end") console.log("HTML clases:", clean([...new Set([...html.matchAll(/class="([^"]+)"/g)].map(m => m[1]))].join(" | ")).slice(0, 1500), "\nattrs data-:", clean([...new Set([...html.matchAll(/data-[a-z-]+="[^"]{0,60}"/g)].map(m => m[0]))].join(" ")).slice(0, 800));
+console.log("endpoints:", [...new Set([...feed.matchAll(/["'](\/?ajax\/[a-zA-Z0-9_\-\/]+)["']/g)].map(m => m[1]))].join(" "));
+console.log("js:", [...new Set([...feed.matchAll(/src="([^"]+\.js[^"]*)"/g)].map(m => m[1].replace(/\?.*/, "")))].join(" "));
+const standings = await getHtml("/standings");
+const ids = [...new Set([...standings.matchAll(/users\/(\d+)/g)].map(m => m[1]))];
+console.log("managers", ids.length);
+for (const gw of ["4054", "4053", "4052"]) {
+  const g = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: gw }));
+  const ideal = (g.best_lineup?.selection?.cards || []).map(c => c.id ?? c.player?.id ?? JSON.stringify(c).slice(0, 80));
+  console.log(`GW ${gw} J${g.gameweekStatus?.gameweek} once ideal:`, JSON.stringify(g.best_lineup?.selection?.cards?.[0]).slice(0, 300));
+  for (const id of ids) {
+    const u = unwrap(await ajax("/ajax/sw/users", { post: "users", id, gameweek: gw }));
+    const xi = [];
+    for (const [k, slots] of Object.entries(u.lineup?.positions || {})) if (k !== "count") for (const p of Object.values(slots || {})) if (p?.id) xi.push(p);
+    const w = u.userGameWeeks?.[gw] || {};
+    const goals = xi.reduce((s, p) => s + (p.events || []).filter(e => e.category === "goal").length, 0);
+    const bx = xi.filter(p => p.best_xi).length;
+    const inIdeal = xi.filter(p => ideal.includes(p.id)).length;
+    console.log(`  ${u.name || u.user?.name || id}: pts ${w.points} · bestxi ${bx} · enIdeal ${inIdeal} · goles ${goals} · claves gw ${Object.keys(w).join(",")}`);
+    await sleep(250);
+  }
 }
