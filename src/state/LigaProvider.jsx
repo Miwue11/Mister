@@ -17,7 +17,7 @@ function useSession() {
 function useLigaData(uid) {
   const [data, setData] = useState({
     players: [], ops: [], members: {}, ratio: DEFAULT_RATIO, mister: null, mapa: {},
-    jornada: null, equipos: null, laliga: null
+    jornada: null, equipos: null, laliga: null, premios: null
   });
   const [loaded, setLoaded] = useState({ players: false, ops: false, members: false });
   const [status, setStatus] = useState("");
@@ -40,7 +40,8 @@ function useLigaData(uid) {
       watchDoc("mister/mapa", v => set("mapa")(v?.mapa || {}), () => {}),
       watchDoc("jornada/actual", set("jornada"), () => {}),
       watchDoc("jornada/equipos", set("equipos"), () => {}),
-      watchDoc("jornada/laliga", set("laliga"), () => {})
+      watchDoc("jornada/laliga", set("laliga"), () => {}),
+      watchDoc("jornada/premios", v => set("premios")(v?.jornadas || {}), () => {})
     ];
     return () => { clearTimeout(timer); subs.forEach(u => u()); };
   }, [uid]);

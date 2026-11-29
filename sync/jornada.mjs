@@ -212,6 +212,8 @@ export async function syncPremios(db) {
       if (f.fecha && Date.now() - Date.parse(f.fecha.replace(" ", "T") + "Z") < 2 * 864e5) await notifyPrizes(db, n, f.premios);
     }
   }
+  if (Object.keys(found).length)
+    await db.doc("jornada/premios").set({ jornadas: Object.fromEntries(Object.entries(found).map(([n, f]) => [n, f.premios])), actualizado: Date.now() }, { merge: true });
   await db.doc("jornada/meta").set({ premiosLeidos: Date.now() }, { merge: true });
   console.log(`Premios: ${Object.keys(found).length} jornadas en el muro, ${nuevos} nuevas`);
 }

@@ -1,4 +1,27 @@
-// Service worker mínimo: permite instalar la app. Siempre pide la versión más nueva a la red.
+// Service worker: permite instalar la app y muestra los avisos (Firebase Cloud Messaging).
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", () => {});
+
+self.addEventListener("push", e => {
+  let payload = {};
+  try { payload = e.data ? e.data.json() : {}; } catch { payload = { data: { title: "Cláusulas", body: e.data?.text() || "" } }; }
+  const m = payload.data || payload.notification || payload;
+  e.waitUntil(self.registration.showNotification(m.title || "Cláusulas virtuales", {
+    body: m.body || "",
+    tag: m.tag || undefined,
+    icon: "icon-192.png",
+    badge: "icon-192.png",
+    data: { tab: m.tab || "" }
+  }));
+});
+
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const tab = e.notification.data?.tab;
+  const url = new URL(tab ? `./?tab=${tab}` : "./", self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    for (const c of list) if (c.url.startsWith(self.registration.scope)) return c.navigate(url).then(w => (w || c).focus());
+    return self.clients.openWindow(url);
+  }));
+});

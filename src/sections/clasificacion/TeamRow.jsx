@@ -23,6 +23,7 @@ export function TeamRow({ rank, member, team, numero, isMe }) {
         <div className="sub">
           {pending ? `${pending} titular${pending === 1 ? "" : "es"} por jugar` : "Todos sus titulares han jugado"}
           {team.media != null ? ` · media ${formatDecimal(team.media)} por jornada` : ""}
+          {team.enIdeal ? ` · ★ ${team.enIdeal} en el once ideal` : ""}
         </div>
         <Pitch lineup={team.alineacion} formation={team.formacion} />
         <Bench bench={team.banquillo} />

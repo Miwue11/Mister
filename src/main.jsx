@@ -4,12 +4,15 @@ import "./styles/global.css";
 import { App } from "./App.jsx";
 import { LigaProvider } from "./state/LigaProvider.jsx";
 import { ToastProvider } from "./state/ToastProvider.jsx";
+import { SheetProvider } from "./state/SheetProvider.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <ToastProvider>
       <LigaProvider>
-        <App />
+        <SheetProvider>
+          <App />
+        </SheetProvider>
       </LigaProvider>
     </ToastProvider>
   </StrictMode>

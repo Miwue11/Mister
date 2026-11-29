@@ -1,28 +1,46 @@
-// Jornada en curso: puntos de la liga y partidos con marcador en directo.
+// Jornada: puntos de la liga, premios de Mister, once ideal y partidos con marcador en directo.
+// Con las flechas se ven las jornadas pasadas.
 import { Card, Empty } from "../../components/Card.jsx";
 import { formatWhen } from "../../lib/format.js";
 import { isLive } from "../../lib/points.js";
-import { useLiga } from "../../state/LigaProvider.jsx";
+import { GameweekNav } from "./GameweekNav.jsx";
 import { GameweekScores } from "./GameweekScores.jsx";
+import { IdealXI } from "./IdealXI.jsx";
 import { MatchCard } from "./MatchCard.jsx";
+import { useGameweek } from "./useGameweek.js";
 
-const STATUS = { ongoing: "En juego", finished: "Finalizada", pending: "Próxima" };
+const STATUS = { ongoing: "En juego", finished: "Finalizada", pending: "Próxima", upcoming: "Próxima" };
+
+function PrizeNote({ data, isCurrent }) {
+  if (data.premios) return <div className="note">Premios pagados por Mister al acabar la jornada (por puesto y once ideal).</div>;
+  if (isCurrent && data.estado !== "finished") return <div className="note">Mister paga los premios al acabar la jornada: aparecerán aquí.</div>;
+  return <div className="note">Mister aún no ha publicado los premios de esta jornada (o ya no están en el muro).</div>;
+}
 
 export function JornadaSection({ goTo }) {
-  const { jornada } = useLiga();
-  if (!jornada) return <Empty>Aún no hay datos de la jornada. Llegan en la próxima lectura de Mister.</Empty>;
-  const live = (jornada.partidos || []).filter(p => isLive(p.estado)).length;
+  const { numero, current, isCurrent, data, loading, go } = useGameweek();
+  if (!current) return <Empty>Aún no hay datos de la jornada. Llegan en la próxima lectura de Mister.</Empty>;
+  const partidos = data?.partidos || [];
+  const live = partidos.filter(p => isLive(p.estado)).length;
   return (
     <>
       <Card>
         <div className="row">
-          <h2>Jornada {jornada.numero}</h2>
-          <span className={`ms-chip${jornada.enDirecto ? " live" : ""}`}>{STATUS[jornada.estado] || jornada.estado}{live ? ` · ${live} en juego` : ""}</span>
+          <GameweekNav numero={numero} current={current} onGo={go} />
+          {data && <span className={`ms-chip${data.enDirecto ? " live" : ""}`}>{STATUS[data.estado] || data.estado || "—"}{live ? ` · ${live} en juego` : ""}</span>}
         </div>
-        <GameweekScores onOpen={() => goTo("clasificacion")} />
-        <div className="note">Puntos de Mister. Se actualiza cada 10 minutos · última lectura {formatWhen(jornada.actualizado)}.</div>
+        {!data ? (
+          <div className="note">{loading ? "Cargando jornada…" : "Esta jornada aún no está guardada. Se van archivando solas en los próximos minutos."}</div>
+        ) : (
+          <>
+            <GameweekScores equipos={data.equipos} premios={data.premios} onOpen={() => goTo("clasificacion")} />
+            <PrizeNote data={data} isCurrent={isCurrent} />
+            {isCurrent && <div className="note">Puntos de Mister. Se actualiza cada 5 minutos · última lectura {formatWhen(data.actualizado)}.</div>}
+          </>
+        )}
       </Card>
-      {(jornada.partidos || []).map(m => <MatchCard key={m.id} match={m} />)}
+      {data && <IdealXI ideal={data.ideal} />}
+      {partidos.map(m => <MatchCard key={m.id} match={m} />)}
     </>
   );
 }

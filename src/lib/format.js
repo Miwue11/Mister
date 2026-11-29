@@ -20,3 +20,10 @@ export const formatWhen = ts =>
   ts ? new Date(ts).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+// 8500000 → «8,5 M»
+export const formatMillions = n =>
+  `${((+n || 0) / 1e6).toLocaleString("es-ES", { maximumFractionDigits: 2 })} M`;
+
+// Cambio con signo: +217.000 / −1.364.000
+export const formatSigned = n => `${+n > 0 ? "+" : +n < 0 ? "−" : ""}${formatMoney(Math.abs(+n || 0))}`;

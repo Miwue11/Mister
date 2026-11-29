@@ -30,3 +30,7 @@ export const TABS = [
   { id: "historial", label: "Historial" },
   { id: "liga", label: "Liga" }
 ];
+
+// Clave pública de avisos (Firebase → Configuración del proyecto → Cloud Messaging → Certificados web push).
+// No es secreta. Vacía = el botón de avisos explica que falta configurarla.
+export const VAPID_KEY = "";

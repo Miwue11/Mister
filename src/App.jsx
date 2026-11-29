@@ -6,13 +6,20 @@ import { Tabs } from "./components/Tabs.jsx";
 import { SECTIONS } from "./sections/index.js";
 import { useLiga } from "./state/LigaProvider.jsx";
 
+let decidedFromUrl = false;
+
 // La primera vez, si este móvil aún no tiene dueño, abre «Liga» para elegirlo.
 function useInitialTab() {
   const { ready, me, canWrite } = useLiga();
-  const [tab, setTab] = useState("jornada");
+  // Un aviso del móvil abre la app en su pestaña (?tab=pendientes).
+  const [tab, setTab] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t) decidedFromUrl = true;
+    return t && SECTIONS[t] ? t : "jornada";
+  });
   const decided = useRef(false);
   useEffect(() => {
-    if (!ready || decided.current) return;
+    if (!ready || decided.current || decidedFromUrl) return;
     decided.current = true;
     if (canWrite && !me) setTab("liga");
   }, [ready, me, canWrite]);

@@ -2,6 +2,7 @@
 import { Card, Empty } from "../../components/Card.jsx";
 import { formatWhen } from "../../lib/format.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
+import { SeasonPrizes } from "./SeasonPrizes.jsx";
 import { TeamRow } from "./TeamRow.jsx";
 
 const byTotal = ([, a], [, b]) => (b.total ?? 0) - (a.total ?? 0) || b.puntos - a.puntos;
@@ -19,6 +20,7 @@ export function ClasificacionSection() {
       {teams.map(([member, team], i) => (
         <TeamRow key={member} rank={i + 1} member={member} team={team} numero={equipos.numero} isMe={member === me} />
       ))}
+      <SeasonPrizes />
     </>
   );
 }
