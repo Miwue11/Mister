@@ -7,7 +7,7 @@ import { notifyGameweekStart, notifyOperations, notifyPrizes } from "./lib/aviso
 
 const num = v => (v === null || v === undefined || v === "" || v === "-" || v === "?" || isNaN(+v) ? null : +v);
 const EVENT_KEYS = new Set(["goal", "assist", "penalty", "penalty_saved", "saved_penalty", "penalty_failed", "missed_penalty", "own_goal", "yellow", "second_yellow", "double", "red", "sub_in", "sub_out", "saves"]);
-const BACKFILL_PER_RUN = 2;
+const BACKFILL_PER_RUN = 3;
 
 const slimEvents = events =>
   Array.isArray(events) ? events.filter(e => EVENT_KEYS.has(e?.category)).map(e => ({ c: e.category, m: num(e.minute) })) : [];
@@ -169,7 +169,8 @@ export async function syncJornada(db) {
 // Guarda poco a poco las jornadas ya jugadas que aún no están en Firestore.
 async function backfill(db, ctx, gameweeks, current) {
   const have = new Set((await db.collection("jornadas").select("cerrada").get()).docs.filter(d => d.data().cerrada).map(d => d.id));
-  const todo = gameweeks.filter(w => w.status === "finished" && w.gameweek !== current && !have.has(String(w.gameweek))).slice(0, BACKFILL_PER_RUN);
+  const todo = gameweeks.filter(w => w.status === "finished" && w.gameweek !== current && !have.has(String(w.gameweek)))
+    .sort((a, b) => b.gameweek - a.gameweek).slice(0, BACKFILL_PER_RUN);
   for (const w of todo) {
     try {
       const { status, partidos, ideal, equipos } = await readGameweek(String(w.id), ctx);

@@ -11,7 +11,7 @@ export function GameweekScores({ equipos, premios, onOpen }) {
   return (
     <div className="gw-scores">
       {rows.map((r, i) => (
-        <button key={r.m} className={`gw-score${r.m === me ? " me" : ""}`} onClick={onOpen}>
+        <button key={r.m} className={`gw-score${r.m === me ? " me" : ""}${premios?.[r.m] ? " prized" : ""}`} onClick={onOpen}>
           <span className="gw-rank">{premios?.[r.m]?.puesto ?? i + 1}</span>
           <span className="gw-name">{displayName(r.m)}{r.ideal ? <span className="star" title={`${r.ideal} en el once ideal`}>★{r.ideal}</span> : null}</span>
           <b>{premios?.[r.m]?.pts ?? r.pts}</b>

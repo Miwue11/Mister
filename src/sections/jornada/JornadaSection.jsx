@@ -27,7 +27,7 @@ export function JornadaSection({ goTo }) {
       <Card>
         <div className="row">
           <GameweekNav numero={numero} current={current} onGo={go} />
-          {data && <span className={`ms-chip${data.enDirecto ? " live" : ""}`}>{STATUS[data.estado] || data.estado || "—"}{live ? ` · ${live} en juego` : ""}</span>}
+          {data && <span className={`ms-chip${data.enDirecto ? " live" : ""}`}>{STATUS[data.estado] || data.estado || (data.premios ? "Finalizada" : "—")}{live ? ` · ${live} en juego` : ""}</span>}
         </div>
         {!data ? (
           <div className="note">{loading ? "Cargando jornada…" : "Esta jornada aún no está guardada. Se van archivando solas en los próximos minutos."}</div>
@@ -39,6 +39,7 @@ export function JornadaSection({ goTo }) {
           </>
         )}
       </Card>
+      {data && !partidos.length && <div className="note">Los partidos y alineaciones de esta jornada se están guardando; estarán en unos minutos.</div>}
       {data && <IdealXI ideal={data.ideal} />}
       {partidos.map(m => <MatchCard key={m.id} match={m} />)}
     </>

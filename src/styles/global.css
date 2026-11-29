@@ -126,7 +126,7 @@ details.team.me{border-color:var(--ok)}
 .gw-nav h2{margin:0;min-width:118px;text-align:center}
 .gw-arrow{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
 .gw-arrow:disabled{opacity:.3;cursor:default}
-.gw-score{flex-wrap:wrap;row-gap:0}.gw-prize{width:100%;font-size:11px;font-weight:700;color:var(--ok);text-align:right;margin-top:-4px}
+.gw-score{position:relative}.gw-score.prized{padding-bottom:18px}.gw-prize{position:absolute;right:10px;bottom:4px;font-size:11px;font-weight:700;color:var(--ok)}.gw-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .star{color:#ffd24a;font-size:12px;margin:0 3px}
 details.ideal summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none}
 details.ideal summary::-webkit-details-marker{display:none}
