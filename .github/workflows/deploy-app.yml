@@ -3,7 +3,6 @@ name: Publicar la app
 on:
   push:
     branches: [main]
-    paths-ignore: ["sync/**", ".github/workflows/sync-mister.yml"]
   workflow_dispatch: {}
 
 permissions:
