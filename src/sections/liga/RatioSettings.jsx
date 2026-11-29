@@ -13,7 +13,7 @@ export function RatioSettings() {
   const editable = canWrite && isAdmin(me);
   return (
     <Card title="Regla de cálculo">
-      <div className="sub">Cada 1 € pagado sube la cláusula {formatRatio(ratio)} €. Sale de Mister: pagar 133.333 sube 1.000.000 a 1.333.333.</div>
+      <div className="sub">1 € pagado = {formatRatio(ratio)} € de cláusula</div>
       {editable && (
         <>
           <label htmlFor="ratio">Euros de cláusula por euro pagado</label>

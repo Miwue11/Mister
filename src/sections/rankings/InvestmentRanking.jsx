@@ -33,7 +33,6 @@ export function InvestmentRanking({ ops, players }) {
           <div className="big">{formatMoney(r.total)}</div>
         </div>
       ))}
-      <div className="note">Dinero pagado en subidas virtuales validadas.</div>
     </Card>
   );
 }

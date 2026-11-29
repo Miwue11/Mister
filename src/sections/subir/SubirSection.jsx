@@ -40,7 +40,6 @@ function SubidaForm({ me, eligible, onDone }) {
       <SubidaResult calc={calc} budget={budget} />
       <FundsCheck idPrefix="sb" funds={funds} setFunds={setFunds} />
       <div className="btns"><button className="btn ok" disabled={!calc.valid || busy} onClick={submit}>Pedir validación</button></div>
-      <div className="note">Igual que en Mister: cada salto suma +{formatRatio(STEP_MULT)} al multiplicador y cada 1 € pagado sube {formatRatio(ratio)} € de cláusula. La virtual sigue al precio del jugador. Lo valida {validators} después de quitarte el dinero en Mister.</div>
     </Card>
   );
 }
@@ -49,7 +48,7 @@ function NotEligible({ players }) {
   if (!players.length) return null;
   return (
     <Card title="Aún pueden subir gratis en Mister">
-      <div className="sub">La app es solo para jugadores en el tope gratis (×{MAX_FREE_MULT}, {freeStepsTotal} saltos). Estos súbelos primero en Mister:</div>
+      <div className="sub">Aún suben gratis en Mister (tope ×{MAX_FREE_MULT}):</div>
       {players.map(p => (
         <div className="pl row" key={p.id}>
           <div className="pn">{p.nombre}</div>
@@ -67,9 +66,9 @@ export function SubirSection({ goTo }) {
   const rest = squad.filter(p => virtualBlockReason(p));
   return (
     <NeedIdentity>
-      {!squad.length && <Empty>No tienes jugadores registrados.</Empty>}
+      {!squad.length && <Empty>Sin jugadores</Empty>}
       {squad.length > 0 && !eligible.length && (
-        <Empty>Ninguno de tus jugadores está en el tope gratis de Mister (×{MAX_FREE_MULT}). Mientras puedas subirlos gratis, hazlo en Mister.</Empty>
+        <Empty>Ninguno en el tope ×{MAX_FREE_MULT}</Empty>
       )}
       {eligible.length > 0 && <SubidaForm me={me} eligible={eligible} onDone={() => goTo("pendientes")} />}
       <NotEligible players={rest} />

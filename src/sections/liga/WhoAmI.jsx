@@ -32,7 +32,6 @@ export function WhoAmI() {
   return (
     <Card title="¿Quién eres?">
       {MEMBERS.map(m => <MemberRow key={m} name={m} />)}
-      <div className="note">Cada móvil se vincula a un mánager. Si cambias de móvil o navegador, pide a un admin que te desvincule y vuelve a pulsar «Soy yo».</div>
     </Card>
   );
 }

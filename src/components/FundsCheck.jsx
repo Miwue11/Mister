@@ -22,7 +22,7 @@ export function FundsCheck({ idPrefix, funds, setFunds }) {
   const set = key => v => setFunds({ ...funds, [key]: v });
   return (
     <details open={funds.saldo !== "" || funds.valor !== ""}>
-      <summary>Comprobar si me llega (saldo + 25 % del equipo)</summary>
+      <summary>¿Me llega?</summary>
       <div className="grid2">
         <MoneyInput id={`${idPrefix}-saldo`} label="Saldo actual" value={funds.saldo} onChange={set("saldo")} />
         <MoneyInput id={`${idPrefix}-valor`} label="Valor total del equipo" value={funds.valor} onChange={set("valor")} />

@@ -7,13 +7,13 @@ import { formatDecimal, formatMoney } from "../../../lib/format.js";
 const mult = m => `×${formatDecimal(m, 2)}`;
 
 function clauseText(p) {
-  if (+p.blindaje > 0) return [<LockIcon key="i" />, <span key="t">Blindado en Mister: ahora no se puede clausular</span>];
+  if (+p.blindaje > 0) return [<LockIcon key="i" />, <span key="t">Blindado</span>];
   if (hasVirtual(p)) {
-    return [<ShieldIcon key="i" />, <span key="t">Cláusula virtual <b>{formatMoney(p.virtual)}</b>{p.virtualMult ? ` (${mult(p.virtualMult)}, sigue al precio)` : ""} · en Mister {formatMoney(p.real)}</span>];
+    return [<ShieldIcon key="i" />, <span key="t">Virtual <b>{formatMoney(p.virtual)}</b>{p.virtualMult ? ` ${mult(p.virtualMult)}` : ""} · Mister {formatMoney(p.real)}</span>];
   }
   if (!hasMisterData(p)) return [<ShieldIcon key="i" />, <span key="t">Cláusula de Mister</span>];
-  if (atFreeCap(p)) return [<ShieldIcon key="i" />, <span key="t">Tope gratis de Mister ({mult(p.mult)}): ya solo sube con la app</span>];
-  return [<ShieldIcon key="i" />, <span key="t">Cláusula de Mister {mult(p.mult)} · aún puede subir gratis hasta ×{MAX_FREE_MULT}</span>];
+  if (atFreeCap(p)) return [<ShieldIcon key="i" />, <span key="t">Tope {mult(p.mult)} · sube con la app</span>];
+  return [<ShieldIcon key="i" />, <span key="t">Mister {mult(p.mult)} · gratis hasta ×{MAX_FREE_MULT}</span>];
 }
 
 export function ClauseFooter({ player, children }) {

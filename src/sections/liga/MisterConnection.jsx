@@ -8,7 +8,7 @@ import { useAction } from "../../hooks/useAction.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
 
 function SyncStatus({ st }) {
-  if (!st) return <div className="sub">Todavía no está conectada. Se configura una vez desde GitHub.</div>;
+  if (!st) return <div className="sub">Sin conectar</div>;
   if (st.ok) {
     return (
       <div className="sub">

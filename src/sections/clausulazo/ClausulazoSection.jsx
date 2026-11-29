@@ -38,7 +38,7 @@ function ClausulazoForm({ me, rivals, onDone }) {
         <div><div className="k">Pagas en Mister</div><div className="n">{formatMoney(calc.real)}</div></div>
         <div><div className="k">Diferencia virtual</div><div className={`n ${calc.difference > 0 ? "cost" : ""}`}>{formatMoney(calc.difference)}</div></div>
       </div>
-      {blocked && <div className="note err">Está blindado en Mister: ahora no se puede clausular.</div>}
+      {blocked && <div className="note err">Blindado en Mister</div>}
       <ClausulazoSteps player={player} calc={calc} validators={validators} />
       <FundsCheck idPrefix="cl" funds={funds} setFunds={setFunds} />
       {budget != null && (
@@ -56,7 +56,7 @@ export function ClausulazoSection({ goTo }) {
     <NeedIdentity>
       {rivals.length
         ? <ClausulazoForm me={me} rivals={rivals} onDone={() => goTo("pendientes")} />
-        : <Empty>No hay jugadores de rivales registrados.</Empty>}
+        : <Empty>Sin jugadores rivales</Empty>}
     </NeedIdentity>
   );
 }

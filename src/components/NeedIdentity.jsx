@@ -5,5 +5,5 @@ import { Empty } from "./Card.jsx";
 export function NeedIdentity({ children }) {
   const { me, canWrite } = useLiga();
   if (canWrite && me) return children;
-  return <Empty>{canWrite ? "Primero dile a la app quién eres en la pestaña «Liga»." : "Conectando con la liga…"}</Empty>;
+  return <Empty>{canWrite ? "Elige quién eres en «Liga»" : "Conectando…"}</Empty>;
 }

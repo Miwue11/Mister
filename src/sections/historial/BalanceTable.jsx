@@ -27,7 +27,6 @@ export function BalanceTable({ validated }) {
           ))}
         </tbody>
       </table>
-      <div className="note">Solo cuenta la parte virtual validada por los admins.</div>
     </Card>
   );
 }

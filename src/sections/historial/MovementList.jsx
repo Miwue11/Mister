@@ -7,7 +7,7 @@ const MAX_SHOWN = 80;
 export function MovementList({ done }) {
   return (
     <Card title="Movimientos">
-      {!done.length && <div className="sub">Aún no hay movimientos.</div>}
+      {!done.length && <div className="sub">Sin movimientos</div>}
       {done.slice(0, MAX_SHOWN).map(o => (
         <div className="pl" key={o.id}>
           <div className="row">

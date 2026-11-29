@@ -13,7 +13,6 @@ export function ThemeSettings() {
       <div className="seg seg3 theme-pick">
         {OPTIONS.map(o => <button key={o.value} type="button" className={pref === o.value ? "on" : ""} onClick={() => pick(o.value)}>{o.label}</button>)}
       </div>
-      <div className="sub" style={{ marginTop: 8 }}>Solo cambia en este móvil.</div>
     </Card>
   );
 }

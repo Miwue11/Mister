@@ -23,7 +23,6 @@ export function EditRealClause({ player, onClose }) {
           <button className="btn ghost" onClick={onClose}>Cancelar</button>
         </div>
       </div>
-      <div className="note">Si la de Mister supera la virtual, manda la de Mister.</div>
       <div className="btns">
         <button className="btn bad" disabled={busy} onClick={remove}>{confirmDelete ? "Pulsa otra vez para quitarlo" : "Quitar jugador"}</button>
       </div>
