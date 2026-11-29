@@ -40,4 +40,4 @@ export const PRIZE_BY_RANK = [7000000, 6500000, 6000000, 5500000, 5000000];
 export const IDEAL_BONUS = 1000000;
 
 // Color de cada miembro: marca sus jugadores en toda la app.
-export const MEMBER_COLORS = { Miguel: "#e0338f", Agustin: "#f07f1e", Jaime: "#1f8ef0", Carlos: "#2fa84f", David: "#7a3fe0" };
+export const MEMBER_COLORS = { Miguel: "#e03131", Agustin: "#ffffff", Jaime: "#1f8ef0", Carlos: "#f2c230", David: "#2fa84f" };
