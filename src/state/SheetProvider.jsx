@@ -13,6 +13,7 @@ const toRef = p => ({
   foto: p.foto || null,
   pts: p.pts ?? null,
   jugado: p.jugado,
+  vivo: !!p.vivo,
   eventos: p.eventos || [],
   dueno: p.dueno || null
 });

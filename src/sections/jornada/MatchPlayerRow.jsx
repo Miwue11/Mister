@@ -2,6 +2,7 @@ import { EventChips } from "../../components/EventChips.jsx";
 import { PointsBadge } from "../../components/PointsBadge.jsx";
 import { POSITIONS } from "../../config/constants.js";
 import { displayName } from "../../lib/format.js";
+import { shownPoints } from "../../lib/points.js";
 import { useSheet } from "../../state/SheetProvider.jsx";
 
 export function MatchPlayerRow({ player }) {
@@ -16,7 +17,7 @@ export function MatchPlayerRow({ player }) {
           <EventChips events={player.eventos} />
         </div>
       </div>
-      <PointsBadge pts={player.jugado ? player.pts : null} />
+      <PointsBadge pts={shownPoints(player)} live={player.vivo} />
     </div>
   );
 }

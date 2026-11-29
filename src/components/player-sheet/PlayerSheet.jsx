@@ -78,7 +78,7 @@ export function PlayerSheet({ player, onClose }) {
           <div className="ps-row">
             <span>Esta jornada</span>
             <EventChips events={player.eventos} />
-            <PointsBadge pts={player.jugado === false ? null : player.pts} big />
+            <PointsBadge pts={player.jugado === false && !player.vivo ? null : player.pts} big live={player.vivo} />
           </div>
         )}
 

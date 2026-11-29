@@ -35,7 +35,7 @@ export function JornadaSection({ goTo }) {
           <>
             <GameweekScores equipos={data.equipos} premios={data.premios} live={isCurrent && !data.premios && data.estado !== "finished"} onOpen={() => goTo("clasificacion")} />
             <PrizeNote data={data} isCurrent={isCurrent} />
-            {isCurrent && <div className="note">Puntos de Mister. Se actualiza cada 5 minutos · última lectura {formatWhen(data.actualizado)}.</div>}
+            {isCurrent && <div className="note">Puntos de Mister. Con el partido en juego salen los puntos en directo según la nota de SofaScore (con borde verde que late); al acabar quedan los definitivos. Se actualiza cada 5 minutos · última lectura {formatWhen(data.actualizado)}.</div>}
           </>
         )}
       </Card>

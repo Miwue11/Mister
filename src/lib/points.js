@@ -9,6 +9,9 @@ export function pointsTier(pts) {
 }
 
 export const isPlayed = status => status === "played";
+
+// Puntos que se enseñan: definitivos si ya jugó, en directo (SofaScore) si está jugando ahora.
+export const shownPoints = p => (p?.jugado || p?.vivo ? p.pts ?? null : null);
 export const isLive = status => !!status && !["played", "fixture", "postponed", "suspended", "cancelled"].includes(status);
 
 // Puntos de un once (sin capitán en esta liga): suma de lo puntuado.

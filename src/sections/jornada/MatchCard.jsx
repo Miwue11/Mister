@@ -1,6 +1,7 @@
 // Partido desplegable: marcador y, al abrir, los puntos de cada jugador.
 import { TeamCrest, teamName } from "../../components/TeamCrest.jsx";
 import { useLiga } from "../../state/LigaProvider.jsx";
+import { isLive } from "../../lib/points.js";
 import { MatchPlayerRow } from "./MatchPlayerRow.jsx";
 import { MatchLabel, MatchScore } from "./MatchStatus.jsx";
 
@@ -27,6 +28,7 @@ export function MatchCard({ match }) {
         <div className="mc-team away"><span>{teamName(match.visitante, laliga)}</span><TeamCrest teamId={match.visitante} laliga={laliga} /></div>
       </summary>
       {ownedCount > 0 && <div className="sub mc-owned">{ownedCount} jugador{ownedCount === 1 ? "" : "es"} de la liga en este partido</div>}
+      {isLive(match.estado) && <div className="sub mc-owned live-txt">Puntos en directo (nota de SofaScore): pueden cambiar hasta el final.</div>}
       <div className="mt-grid">
         <TeamColumn teamId={match.local} players={match.jugadores?.[match.local]} laliga={laliga} />
         <TeamColumn teamId={match.visitante} players={match.jugadores?.[match.visitante]} laliga={laliga} />

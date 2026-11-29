@@ -13,7 +13,8 @@ function Move({ n }) {
 export function TeamRow({ rank, member, team, numero, isMe, view = "general", move = 0, gap = 0 }) {
   const general = view === "general";
   const fin = useFinance(member);
-  const pending = (team.alineacion || []).filter(p => !p.jugado).length;
+  const pending = (team.alineacion || []).filter(p => !p.jugado && !p.vivo).length;
+  const playing = (team.alineacion || []).filter(p => p.vivo).length;
   return (
     <details className={`card team${isMe ? " me" : ""}`}>
       <summary>
@@ -32,7 +33,8 @@ export function TeamRow({ rank, member, team, numero, isMe, view = "general", mo
       </summary>
       <div className="t-body">
         <div className="sub">
-          {pending ? `${pending} titular${pending === 1 ? "" : "es"} por jugar` : "Todos sus titulares han jugado"}
+          {playing ? <span className="live-txt">● {playing} jugando ahora · </span> : null}
+          {pending ? `${pending} titular${pending === 1 ? "" : "es"} por jugar` : playing ? "el resto ya ha jugado" : "Todos sus titulares han jugado"}
           {team.media != null ? ` · media ${formatDecimal(team.media)} por jornada` : ""}
           {team.enIdeal ? ` · ★ ${team.enIdeal} en el once ideal` : ""}
         </div>

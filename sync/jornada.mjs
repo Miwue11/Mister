@@ -20,6 +20,8 @@ function slimPlayer(p) {
     equipo: num(p.id_team),
     pts: num(p.livePoints) ?? num(p.points),
     jugado: !!p.played,
+    // En juego: Mister da puntos en directo (nota de SofaScore + eventos) en livePoints.
+    vivo: p.status === "playing" || p.match_status === "playing",
     estado: p.match_status || p.status || null,
     eventos: slimEvents(p.events)
   };
@@ -73,7 +75,7 @@ function buildMatches(gw, owners) {
       id: String(g.id),
       local: num(g.id_home), visitante: num(g.id_away),
       golesLocal: num(g.goals_home), golesVisitante: num(g.goals_away),
-      estado: g.status, ts: (num(g.date?.ts) || 0) * 1000, texto: g.date?.text || "",
+      estado: g.status, ts: (num(g.date?.ts) || 0) * 1000, texto: g.date?.text || "", minuto: num(g.minute),
       jugadores
     };
   }).sort((a, b) => a.ts - b.ts);

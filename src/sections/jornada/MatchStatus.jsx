@@ -25,7 +25,10 @@ export function MatchScore({ match }) {
 }
 
 export function MatchLabel({ match }) {
-  if (isLive(match.estado)) return <span className="ms-chip live">En juego · {match.texto}</span>;
+  if (isLive(match.estado)) {
+    const min = match.minuto ? `${match.minuto}’` : String(match.texto || "").replace(/^en juego\s*/i, "");
+    return <span className="ms-chip live">● En juego{min ? ` · ${min}` : ""}</span>;
+  }
   if (isPlayed(match.estado)) return <span className="ms-chip">Final</span>;
   return <span className="ms-chip soon">Por jugar</span>;
 }

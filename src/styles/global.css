@@ -143,3 +143,7 @@ details.ideal summary::-webkit-details-marker{display:none}
 .gw-stars{position:absolute;left:10px;bottom:4px;font-size:11px;font-weight:700;color:#ffd24a}
 .t-rank{display:flex;flex-direction:column;align-items:center;line-height:1}
 .t-move{font:700 11px Barlow,sans-serif;margin-top:2px}.t-move.up{color:var(--ok)}.t-move.dn{color:#ff6b6b}.t-move.eq{color:var(--mut)}
+/* Puntos en directo (partido en juego): borde que late */
+.pb-live{box-shadow:0 0 0 2px var(--ok);animation:pbLive 1.6s ease-in-out infinite}
+@keyframes pbLive{50%{box-shadow:0 0 0 2px rgba(32,211,140,.15)}}
+.live-txt{color:var(--ok);font-weight:600}

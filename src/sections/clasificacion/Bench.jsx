@@ -1,6 +1,7 @@
 import { PointsBadge } from "../../components/PointsBadge.jsx";
 import { POSITIONS } from "../../config/constants.js";
 import { useSheet } from "../../state/SheetProvider.jsx";
+import { shownPoints } from "../../lib/points.js";
 
 export function Bench({ bench }) {
   const { open } = useSheet();
@@ -12,7 +13,7 @@ export function Bench({ bench }) {
         <div className="mp clickable" key={p.id} onClick={() => open(p)}>
           <span className={`pos pos${p.pos} pos-sm`}>{POSITIONS[p.pos] || "?"}</span>
           <div className="mp-n"><div className="mp-name">{p.nombre}</div></div>
-          <PointsBadge pts={p.jugado ? p.pts : null} />
+          <PointsBadge pts={shownPoints(p)} live={p.vivo} />
         </div>
       ))}
     </div>
