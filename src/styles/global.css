@@ -152,3 +152,32 @@ details.ideal summary::-webkit-details-marker{display:none}
 .mt-line{margin-top:8px}
 .mt-line-h{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);padding:4px 0;border-bottom:1px solid var(--line)}
 .mt-line-h b{margin-left:auto;font:700 14px "Barlow Condensed";color:var(--ink)}
+/* Partido estilo Mister: escudos grandes, marcador 0 : 0 y tarjetas de la liga */
+details.match>summary{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:start}
+.mc-team,.mc-team.away{flex-direction:column;justify-content:flex-start;text-align:center;gap:6px;font-size:15px}
+.mc-team span{white-space:normal;line-height:1.15}
+.mc-mid{padding-top:4px;gap:6px}
+.ms-score{font:700 40px/1 "Barlow Condensed";letter-spacing:.02em}
+.ms-score i{font-style:normal;color:var(--mut);margin:0 8px;position:relative;top:-3px}
+.ms-score.live{color:var(--ink)}
+.ms-chip{background:none;padding:0;font-size:14px}
+.ms-chip.live{background:none;color:var(--live,#ff6b8a)}
+.mc-live{margin-top:10px}.mc-empty{margin-top:12px;text-align:center}
+.lpc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+.lpc-col{display:flex;flex-direction:column;gap:10px}
+.lpc{all:unset;box-sizing:border-box;display:block;background:var(--bg);border-radius:12px;padding:10px 12px;cursor:pointer}
+.lpc:focus-visible{outline:2px solid var(--ok)}
+.lpc-owner{display:block;color:var(--mut);font-size:13px;font-weight:600;margin-bottom:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lpc-row{display:flex;align-items:center;gap:8px}
+.lpc-pos{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:8px;font-size:13px}
+.lpc-n{flex:1;min-width:0}
+.lpc-n b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lpc-pts{font:700 22px "Barlow Condensed";flex:none;min-width:22px;text-align:right}
+.lpc-pts.live{animation:ptsLive 1.6s ease-in-out infinite}
+@keyframes ptsLive{50%{opacity:.45}}
+.t-excellent{color:#5ac8fa}.t-good{color:#2fd39a}.t-fair{color:#f4e04a}.t-poor{color:#ff9f43}.t-failing{color:#ff5b78}.t-pending{color:var(--mut)}
+.evi{display:flex;gap:4px;align-items:center;margin-top:3px;font-size:11px}
+.card-ic{display:inline-block;width:9px;height:12px;border-radius:2px}.card-ic.y{background:#f4e04a}.card-ic.r{background:#ff4d4d}
+.ic-sub_in{color:var(--ok)}.ic-sub_out{color:#ff6b6b}
+@media(max-width:600px){.mt-grid{grid-template-columns:1fr}}
+.lpc-pos{padding:0}

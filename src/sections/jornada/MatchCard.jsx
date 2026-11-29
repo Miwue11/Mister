@@ -2,7 +2,10 @@
 import { TeamCrest, teamName } from "../../components/TeamCrest.jsx";
 import { useLiga } from "../../state/LigaProvider.jsx";
 import { POSITIONS } from "../../config/constants.js";
-import { isLive } from "../../lib/points.js";
+import { useState } from "react";
+import { Segmented } from "../../components/Segmented.jsx";
+import { isLive, isPlayed } from "../../lib/points.js";
+import { LeaguePlayerCard } from "./LeaguePlayerCard.jsx";
 import { MatchPlayerRow } from "./MatchPlayerRow.jsx";
 import { MatchLabel, MatchScore } from "./MatchStatus.jsx";
 
@@ -32,22 +35,41 @@ function TeamColumn({ teamId, players, laliga }) {
   );
 }
 
+// Jugadores de la liga, local a la izquierda y visitante a la derecha.
+function LeagueGrid({ match }) {
+  const owned = id => (match.jugadores?.[id] || []).filter(p => p.dueno).sort(byPoints);
+  const home = owned(match.local), away = owned(match.visitante);
+  if (!home.length && !away.length) return <div className="sub mc-empty">Ningún jugador de la liga en este partido.</div>;
+  return (
+    <div className="lpc-grid">
+      <div className="lpc-col">{home.map(p => <LeaguePlayerCard key={p.id} player={p} />)}</div>
+      <div className="lpc-col">{away.map(p => <LeaguePlayerCard key={p.id} player={p} />)}</div>
+    </div>
+  );
+}
+
+const VIEWS = [{ value: "liga", label: "Mi liga" }, { value: "todos", label: "Todos" }];
+
 export function MatchCard({ match }) {
   const { laliga } = useLiga();
-  const ownedCount = Object.values(match.jugadores || {}).flat().filter(p => p.dueno).length;
+  const [view, setView] = useState("liga");
+  const started = isLive(match.estado) || isPlayed(match.estado);
   return (
     <details className="card match">
       <summary>
-        <div className="mc-team"><TeamCrest teamId={match.local} laliga={laliga} /><span>{teamName(match.local, laliga)}</span></div>
+        <div className="mc-team"><TeamCrest teamId={match.local} laliga={laliga} size={46} /><span>{teamName(match.local, laliga)}</span></div>
         <div className="mc-mid"><MatchScore match={match} /><MatchLabel match={match} /></div>
-        <div className="mc-team away"><span>{teamName(match.visitante, laliga)}</span><TeamCrest teamId={match.visitante} laliga={laliga} /></div>
+        <div className="mc-team"><TeamCrest teamId={match.visitante} laliga={laliga} size={46} /><span>{teamName(match.visitante, laliga)}</span></div>
       </summary>
-      {ownedCount > 0 && <div className="sub mc-owned">{ownedCount} jugador{ownedCount === 1 ? "" : "es"} de la liga en este partido</div>}
-      {isLive(match.estado) && <div className="sub mc-owned live-txt">Puntos en directo (nota de SofaScore): pueden cambiar hasta el final.</div>}
-      <div className="mt-grid">
-        <TeamColumn teamId={match.local} players={match.jugadores?.[match.local]} laliga={laliga} />
-        <TeamColumn teamId={match.visitante} players={match.jugadores?.[match.visitante]} laliga={laliga} />
-      </div>
+      <Segmented options={VIEWS} value={view} onChange={setView} />
+      {isLive(match.estado) && <div className="sub mc-live live-txt">Puntos en directo (nota de SofaScore): pueden cambiar hasta el final.</div>}
+      {!started && <div className="sub mc-live">Aún no ha empezado: los puntos salen en cuanto ruede el balón.</div>}
+      {view === "liga" ? <LeagueGrid match={match} /> : (
+        <div className="mt-grid">
+          <TeamColumn teamId={match.local} players={match.jugadores?.[match.local]} laliga={laliga} />
+          <TeamColumn teamId={match.visitante} players={match.jugadores?.[match.visitante]} laliga={laliga} />
+        </div>
+      )}
     </details>
   );
 }

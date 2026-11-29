@@ -21,13 +21,13 @@ export function MatchScore({ match }) {
     const { dia, hora } = kickoff(match);
     return <div className="ms-time">{hora}{dia && <small>{dia}</small>}</div>;
   }
-  return <div className={`ms-score${isLive(match.estado) ? " live" : ""}`}>{match.golesLocal ?? "–"} - {match.golesVisitante ?? "–"}</div>;
+  return <div className={`ms-score${isLive(match.estado) ? " live" : ""}`}>{match.golesLocal ?? "–"}<i>:</i>{match.golesVisitante ?? "–"}</div>;
 }
 
 export function MatchLabel({ match }) {
   if (isLive(match.estado)) {
     const min = match.minuto ? `${match.minuto}’` : String(match.texto || "").replace(/^en juego\s*/i, "");
-    return <span className="ms-chip live">● En juego{min ? ` · ${min}` : ""}</span>;
+    return <span className="ms-chip live">En juego{min ? ` ${min}` : ""}</span>;
   }
   if (isPlayed(match.estado)) return <span className="ms-chip">Final</span>;
   return <span className="ms-chip soon">Por jugar</span>;
