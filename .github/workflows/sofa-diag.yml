@@ -10,4 +10,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: node sync/sofa-diag.mjs
+      - name: Leer
+        working-directory: sync
+        env:
+          MISTER_COOKIE: ${{ secrets.MISTER_COOKIE }}
+          MISTER_X_AUTH: ${{ secrets.MISTER_X_AUTH }}
+        run: node sofa-diag.mjs
