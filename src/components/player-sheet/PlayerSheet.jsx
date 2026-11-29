@@ -109,10 +109,9 @@ export function PlayerSheet({ player, onClose }) {
             <ValueChart values={ficha.valores} />
             {ficha.proximo && <><h3>Próximo partido</h3><NextMatch next={ficha.proximo} laliga={laliga} /></>}
             {ficha.traspasos?.length > 0 && <><h3>Traspasos</h3><Transfers list={ficha.traspasos} /></>}
-            <div className="note">Datos de Mister · {own?.valor ? `valor ${formatMillions(own.valor)} · ` : ""}se actualizan cada 3 horas.</div>
           </>
         ) : (
-          <div className="note">{loading ? "Cargando ficha…" : "Mister solo nos da la ficha completa de los jugadores de la liga."}</div>
+          <div className="note">{loading ? "Cargando ficha…" : "Sin ficha"}</div>
         )}
       </div>
     </div>

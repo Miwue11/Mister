@@ -8,7 +8,7 @@ export function Bench({ bench }) {
   if (!bench?.length) return null;
   return (
     <div className="bench">
-      <div className="sub">Banquillo (no puntúa)</div>
+      <div className="sub">Banquillo</div>
       {bench.map(p => (
         <div className="mp clickable" key={p.id} onClick={() => open(p)}>
           <span className={`pos pos${p.pos} pos-sm`}>{POSITIONS[p.pos] || "?"}</span>

@@ -251,3 +251,4 @@ details.team .t-avatar{color:var(--mc-on,#fff);box-shadow:inset 0 0 0 1px var(--
 .card.squad>.row h2::before{box-shadow:inset 0 0 0 1px var(--mc-edge,transparent)}
 .lpc-r,.mp-r{display:flex;flex-direction:column;align-items:flex-end;flex:none;line-height:1}
 .lpc-nota{font-size:11px;color:var(--mut);margin-top:2px}
+.lpc-n b{white-space:normal;overflow:visible;line-height:1.15;word-break:break-word}

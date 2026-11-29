@@ -29,7 +29,6 @@ export function SeasonPrizes() {
           <small>{t.ganadas ? `${t.ganadas}🏆 ` : ""}{t.ideal ? `${t.ideal}★` : ""}</small>
         </div>
       ))}
-      <div className="note">Lo que paga Mister al acabar cada jornada: 7 · 6,5 · 6 · 5,5 · 5 M por puesto y +1 M por cada jugador en el once ideal (★). 🏆 = jornadas ganadas. Solo cuenta las jornadas que siguen en el muro de la liga; a partir de ahora se guardan todas.</div>
     </Card>
   );
 }

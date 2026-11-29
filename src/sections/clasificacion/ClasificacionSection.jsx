@@ -5,7 +5,6 @@
 import { useState } from "react";
 import { Card, Empty } from "../../components/Card.jsx";
 import { Segmented } from "../../components/Segmented.jsx";
-import { formatWhen } from "../../lib/format.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
 import { SeasonPrizes } from "./SeasonPrizes.jsx";
 import { TeamRow } from "./TeamRow.jsx";
@@ -33,12 +32,6 @@ export function ClasificacionSection() {
       <Card>
         <div className="row"><h2>Clasificación</h2><span className="sub">Jornada {equipos.numero}</span></div>
         <Segmented options={VIEWS} value={view} onChange={setView} />
-        <div className="sub" style={{ marginTop: 8 }}>
-          {view === "general"
-            ? "Puntos de la temporada en directo, sumando lo que lleva cada uno en la jornada. Las flechas comparan con el puesto antes de empezarla."
-            : `Solo los puntos de la jornada ${equipos.numero}.`}
-          {" "}Toca un equipo para ver su once. Última lectura {formatWhen(equipos.actualizado)}.
-        </div>
       </Card>
       {rows.map(([member, team], i) => (
         <TeamRow key={member} rank={i + 1} member={member} team={team} numero={equipos.numero} isMe={member === me}

@@ -20,7 +20,7 @@ function TeamColumn({ teamId, players, laliga }) {
       <div className="mt-head">
         <TeamCrest teamId={teamId} laliga={laliga} size={22} /> {teamName(teamId, laliga)}
       </div>
-      {!all.length && <div className="sub">Sin alineación todavía.</div>}
+      {!all.length && <div className="sub">Sin alineación</div>}
       {LINES.map(([pos, one, many]) => {
         const list = all.filter(p => p.pos === pos).sort(byPoints);
         if (!list.length) return null;
@@ -39,7 +39,7 @@ function TeamColumn({ teamId, players, laliga }) {
 function LeagueGrid({ match }) {
   const owned = id => (match.jugadores?.[id] || []).filter(p => p.dueno).sort(byPoints);
   const home = owned(match.local), away = owned(match.visitante);
-  if (!home.length && !away.length) return <div className="sub mc-empty">Ningún jugador de la liga en este partido.</div>;
+  if (!home.length && !away.length) return <div className="sub mc-empty">Ninguno de la liga</div>;
   return (
     <div className="lpc-grid">
       <div className="lpc-col">{home.map(p => <LeaguePlayerCard key={p.id} player={p} />)}</div>
@@ -62,8 +62,6 @@ export function MatchCard({ match }) {
         <div className="mc-team"><TeamCrest teamId={match.visitante} laliga={laliga} size={46} /><span>{teamName(match.visitante, laliga)}</span></div>
       </summary>
       <Segmented options={VIEWS} value={view} onChange={setView} />
-      {isLive(match.estado) && <div className="sub mc-live live-txt">{match.fuenteDirecto === "sofascore" ? "En directo: nota de SofaScore al minuto (vía Comuniazo) con la tabla de Mister + goles y tarjetas. Al acabar quedan los puntos oficiales de Mister." : "Puntos en directo de Mister: pueden cambiar hasta el final."}</div>}
-      {!started && <div className="sub mc-live">Aún no ha empezado: los puntos salen en cuanto ruede el balón.</div>}
       {view === "liga" ? <LeagueGrid match={match} /> : (
         <div className="mt-grid">
           <TeamColumn teamId={match.local} players={match.jugadores?.[match.local]} laliga={laliga} />
