@@ -1,0 +1,27 @@
+name: Probar aviso
+
+on:
+  workflow_dispatch:
+    inputs:
+      miembro:
+        description: "Miguel, Agustin, Jaime, Carlos, David o todos"
+        default: "todos"
+
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependencias
+        working-directory: sync
+        run: npm install --no-audit --no-fund
+      - name: Enviar aviso de prueba
+        working-directory: sync
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          MIEMBRO: ${{ inputs.miembro }}
+        run: node probar-aviso.mjs
