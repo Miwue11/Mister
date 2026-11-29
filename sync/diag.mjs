@@ -1,26 +1,12 @@
-// Diagnóstico de solo lectura: premios de jornada vs. once ideal y goles.
-import { ajax, getHtml, unwrap, sleep } from "./lib/mister-client.mjs";
-const feed = await getHtml("/feed");
-console.log("endpoints:", [...new Set([...feed.matchAll(/["'](\/?ajax\/[a-zA-Z0-9_\-\/]+)["']/g)].map(m => m[1]))].join(" "));
-const fjs = await (await fetch("https://app-mister.mundodeportivo.com/file/forge-app/9df2e7a3/app/dist/js/views/feed.js")).text();
-console.log("feed.js ajax:", [...new Set([...fjs.matchAll(/["'`]([^"'`]*(?:ajax|feed)[^"'`]{0,40})["'`]/g)].map(m => m[1]))].slice(0, 40).join(" | "));
-//console.log("js:", [...new Set([...feed.matchAll(/src="([^"]+\.js[^"]*)"/g)].map(m => m[1].replace(/\?.*/, "")))].join(" "));
-const standings = await getHtml("/standings");
-const ids = [...new Set([...standings.matchAll(/users\/(\d+)/g)].map(m => m[1]))];
-console.log("managers", ids.length);
-for (const gw of ["4054", "4053", "4052"]) {
-  const g = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: gw }));
-  const ideal = (g.best_lineup?.selection?.cards || []).map(c => c.cardId);
-  console.log(`GW ${gw} J${g.gameweekStatus?.gameweek} once ideal:`, JSON.stringify(g.best_lineup?.selection?.cards?.[0]).slice(0, 300));
-  for (const id of ids) {
-    let u; try { u = unwrap(await ajax("/ajax/sw/users", { post: "users", id, gameweek: gw })); } catch { continue; }
-    const xi = [];
-    for (const [k, slots] of Object.entries(u.lineup?.positions || {})) if (k !== "count") for (const p of Object.values(slots || {})) if (p?.id) xi.push(p);
-    const w = u.userGameWeeks?.[gw] || {};
-    const goals = xi.reduce((s, p) => s + (p.events || []).filter(e => e.category === "goal").length, 0);
-    const bx = xi.filter(p => p.best_xi).length;
-    const inIdeal = xi.filter(p => ideal.includes(p.id)).length;
-    console.log(`  ${u.name || u.user?.name || id}: pts ${w.points} · bestxi ${bx} · enIdeal ${inIdeal} · goles ${goals} · claves gw ${Object.keys(w).join(",")}`);
-    await sleep(250);
-  }
+// Diagnóstico de solo lectura: cómo carga Mister más tarjetas del feed.
+import { getHtml, ajax } from "./lib/mister-client.mjs";
+const base = "https://app-mister.mundodeportivo.com/file/forge-app/9df2e7a3/app/dist/js/";
+for (const f of ["views/feed.js", "views/feed.functions.js", "functions.js"]) {
+  const r = await fetch(base + f); const t = await r.text();
+  console.log(`== ${f} ${r.status} ${t.length}`);
+  for (const m of t.matchAll(/.{0,120}(?:\/ajax\/|"feed|'feed|more|offset|lastId|last_id).{0,120}/g)) console.log("  ", m[0].replace(/\s+/g, " ").slice(0, 250));
+}
+await getHtml("/feed");
+for (const [p, d] of [["/ajax/feed", { post: "feed" }], ["/ajax/sw/feed", {}], ["/ajax/more", { post: "feed" }], ["/ajax/feed/more", {}]]) {
+  try { const r = await ajax(p, d); console.log("OK", p, JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("NO", p, e.message); }
 }
