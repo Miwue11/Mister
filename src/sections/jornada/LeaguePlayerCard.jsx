@@ -3,6 +3,7 @@ import { POSITIONS } from "../../config/constants.js";
 import { displayName } from "../../lib/format.js";
 import { pointsTier, shownPoints } from "../../lib/points.js";
 import { useSheet } from "../../state/SheetProvider.jsx";
+import { memberStyle } from "../../lib/members.js";
 
 // «Stole Dimitrievski» → «S. Dimitrievski»
 export const shortName = n => {
@@ -28,7 +29,7 @@ export function LeaguePlayerCard({ player }) {
   const { open } = useSheet();
   const pts = shownPoints(player);
   return (
-    <button className="lpc" onClick={() => open(player)}>
+    <button className="lpc" style={memberStyle(player.dueno)} onClick={() => open(player)}>
       <span className="lpc-owner">{displayName(player.dueno)}</span>
       <span className="lpc-row">
         <span className={`pos pos${player.pos} lpc-pos`}>{POSITIONS[player.pos] || "?"}</span>

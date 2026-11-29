@@ -1,17 +1,18 @@
 import { EventChips } from "../../components/EventChips.jsx";
 import { PointsBadge } from "../../components/PointsBadge.jsx";
-import { displayName } from "../../lib/format.js";
+import { OwnerTag } from "../../components/OwnerTag.jsx";
+import { memberStyle } from "../../lib/members.js";
 import { shownPoints } from "../../lib/points.js";
 import { useSheet } from "../../state/SheetProvider.jsx";
 
 export function MatchPlayerRow({ player }) {
   const { open } = useSheet();
   return (
-    <div className={`mp clickable${player.dueno ? " mine" : ""}`} onClick={() => open(player)}>
+    <div className={`mp clickable${player.dueno ? " mine" : ""}`} style={memberStyle(player.dueno)} onClick={() => open(player)}>
       <div className="mp-n">
         <div className="mp-name">{player.nombre}</div>
         <div className="mp-sub">
-          {player.dueno && <span className="tag own">{displayName(player.dueno)}</span>}
+          <OwnerTag member={player.dueno} />
           <EventChips events={player.eventos} />
         </div>
       </div>

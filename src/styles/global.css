@@ -181,3 +181,42 @@ details.match>summary{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap
 .ic-sub_in{color:var(--ok)}.ic-sub_out{color:#ff6b6b}
 @media(max-width:600px){.mt-grid{grid-template-columns:1fr}}
 .lpc-pos{padding:0}
+
+/* ===== Tema «Burdeos crema» (claro y cálido) + color de cada miembro (--mc) ===== */
+:root{color-scheme:light;--bg:#f7efe9;--panel:#fffaf6;--panel2:#f1e5de;--line:#e6d4cc;--ink:#3a1520;--mut:#8a6b70;
+  --accent:#8c2f45;--accent-soft:#f3dfe3;--ok:#1f8a55;--bad:#b8324b;--gold:#a8691a;--live:#a8324d;--soft:#eadcd4}
+.chip b{color:var(--accent)}
+.tabs button.on{border-color:var(--accent);color:var(--accent)}
+input:focus,select:focus,button:focus-visible{outline-color:var(--accent)}
+.btn{background:var(--accent);color:#fff}
+.btn.ok{background:var(--ok);color:#fff}
+.seg button.on{background:var(--accent);color:#fff}
+.tag.v{background:#dcefe4;color:var(--ok)}.tag.a{background:#f6e6cc;color:var(--gold)}
+.tag.b{background:#f7dde2;color:var(--bad)}.tag.c{background:#dde8f7;color:#2f5fa8}
+.alert{background:#fbf0dc}
+.pb{color:#2a0f17}.pb-excellent{background:#7cc4ee}.pb-good{background:#6fd3a0}.pb-fair{background:#f3d36b}.pb-poor{background:#f5ab6b}.pb-failing{background:#f08aa0}.pb-pending{background:var(--soft);color:var(--mut)}
+.pb-live{box-shadow:0 0 0 2px var(--live)}
+@keyframes pbLive{50%{box-shadow:0 0 0 2px rgba(168,50,77,.15)}}
+.live-txt{color:var(--live)}
+.ms-score.live{color:var(--ink)}.ms-chip.live{color:var(--live)}.ms-chip.soon{color:var(--accent)}
+.t-excellent{color:#1d6fa8}.t-good{color:#1f7a45}.t-fair{color:#a15c00}.t-poor{color:#c2570c}.t-failing{color:#b8324b}
+.ev-goal{background:#dcecf7;color:#1d6fa8}.ev-assist{background:#dcefe4;color:#1f7a45}.ev-yellow{background:#f8ecc4;color:#8a6200}.ev-red,.ev-bad{background:#f7dde2;color:var(--bad)}
+.card-ic.y{background:#e8c53a}.card-ic.r{background:#d13a3a}
+.hist-b i{background:var(--soft)}.hist-b.cur i{background:var(--accent)}.hist-b.best i{background:#7cc4ee}
+.t-move.up,.up,.res .to,.ic-sub_in{color:var(--ok)}.t-move.dn,.dn,.ic-sub_out{color:var(--bad)}
+.meter div{background:var(--accent)}
+.star,.gw-stars,.ideal-t{color:#b8860b}
+/* Color de cada miembro */
+.tag.own{background:color-mix(in srgb,var(--mc,#8a6b70) 18%,#fff);color:color-mix(in srgb,var(--mc,#8a6b70) 78%,#000)}
+.mp.mine .mp-name{color:color-mix(in srgb,var(--mc) 80%,#000)}
+.lpc{background:color-mix(in srgb,var(--mc,#8a6b70) 16%,#fff)}
+.lpc-owner{color:color-mix(in srgb,var(--mc,#8a6b70) 78%,#000)}
+.lpc:focus-visible{outline-color:var(--mc)}
+.gw-score{border-left:4px solid var(--mc,var(--line))}
+.gw-score.me{border-color:var(--accent);border-left-color:var(--mc)}
+details.team .t-avatar{background:var(--mc,var(--soft));color:#fff}
+details.team.me{border-color:var(--accent)}
+.prize-bar i{background:var(--mc,var(--accent))}.prize-row.me .prize-n{color:var(--accent)}
+.card.squad>.row h2{display:flex;align-items:center;gap:8px}
+.card.squad>.row h2::before{content:"";width:12px;height:12px;border-radius:4px;background:var(--mc)}
+.tok .tag.own{background:color-mix(in srgb,var(--mc) 70%,#fff);color:#fff}

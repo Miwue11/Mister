@@ -1,4 +1,5 @@
 // Plantilla de un miembro: cabecera con su dinero y sus fichas de jugador.
+import { memberStyle } from "../../lib/members.js";
 import { useState } from "react";
 import { effectiveClause, isAdmin, maxBid } from "../../lib/clauses.js";
 import { displayName, formatMoney, plural } from "../../lib/format.js";
@@ -26,7 +27,7 @@ export function OwnerSquad({ owner }) {
   const canEdit = canWrite && me && (me === owner || isAdmin(me));
 
   return (
-    <section className="card">
+    <section className="card squad" style={memberStyle(owner)}>
       <div className="row">
         <h2>{displayName(owner)} {isAdmin(owner) && <span className="tag a">admin</span>}</h2>
         <span className="sub">{plural(squad.length, "jugador", "jugadores")}</span>

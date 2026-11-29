@@ -6,6 +6,7 @@ import { effectiveClause, hasVirtual } from "../../lib/clauses.js";
 import { displayName, formatDecimal, formatMillions, formatMoney, formatSigned } from "../../lib/format.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
 import { EventChips } from "../EventChips.jsx";
+import { OwnerTag } from "../OwnerTag.jsx";
 import { PlayerPhoto } from "../PlayerPhoto.jsx";
 import { PointsBadge } from "../PointsBadge.jsx";
 import { TeamCrest, teamName } from "../TeamCrest.jsx";
@@ -66,7 +67,7 @@ export function PlayerSheet({ player, onClose }) {
             </div>
             <div className="ps-meta">
               {ficha?.pais} {ficha?.edad ? `${ficha.edad} años` : ""}{ficha?.altura ? ` · ${ficha.altura} cm` : ""}
-              {dueno && <span className="tag own">{displayName(dueno)}</span>}
+              <OwnerTag member={dueno} />
               {own?.cedido && <span className="tag c">cedido</span>}
             </div>
           </div>

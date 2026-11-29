@@ -1,4 +1,5 @@
 // Fila de la clasificación que se despliega con el once de la jornada.
+import { memberStyle } from "../../lib/members.js";
 import { displayName, formatDecimal, formatMoney } from "../../lib/format.js";
 import { useFinance } from "../../hooks/useFinance.js";
 import { Bench } from "./Bench.jsx";
@@ -16,7 +17,7 @@ export function TeamRow({ rank, member, team, numero, isMe, view = "general", mo
   const pending = (team.alineacion || []).filter(p => !p.jugado && !p.vivo).length;
   const playing = (team.alineacion || []).filter(p => p.vivo).length;
   return (
-    <details className={`card team${isMe ? " me" : ""}`}>
+    <details className={`card team${isMe ? " me" : ""}`} style={memberStyle(member)}>
       <summary>
         <span className="t-rank">{rank}{general && <Move n={move} />}</span>
         <span className="t-avatar">{displayName(member)[0]}</span>

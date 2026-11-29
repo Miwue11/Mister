@@ -38,3 +38,6 @@ export const VAPID_KEY = "BLQ_Gt-j8x-tcHBnkQZPnHwqxBNiFrWDNkkxa8z1XPiHLPuJrfVrIQ
 // Premios de jornada de la liga (los paga Mister): por puesto + 1 M por cada jugador en el once ideal.
 export const PRIZE_BY_RANK = [7000000, 6500000, 6000000, 5500000, 5000000];
 export const IDEAL_BONUS = 1000000;
+
+// Color de cada miembro: marca sus jugadores en toda la app.
+export const MEMBER_COLORS = { Miguel: "#2f8f86", Agustin: "#d9902b", Jaime: "#3f6fc4", Carlos: "#6f8f2f", David: "#8a55b0" };

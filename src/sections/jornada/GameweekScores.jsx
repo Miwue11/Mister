@@ -3,6 +3,7 @@
 import { displayName, formatMillions } from "../../lib/format.js";
 import { estimatePrize, idealPaid } from "../../lib/prizes.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
+import { memberStyle } from "../../lib/members.js";
 
 export function GameweekScores({ equipos, premios, live, onOpen }) {
   const { me } = useLiga();
@@ -18,7 +19,7 @@ export function GameweekScores({ equipos, premios, live, onOpen }) {
         const stars = paid ? idealPaid(paid) : r.ideal;
         const prize = paid ? `+${formatMillions(paid.pago)}` : live ? `≈ +${formatMillions(estimatePrize(rank, r.ideal))}` : null;
         return (
-          <button key={r.m} className={`gw-score${r.m === me ? " me" : ""}${prize ? " prized" : ""}`} onClick={onOpen}>
+          <button key={r.m} className={`gw-score${r.m === me ? " me" : ""}${prize ? " prized" : ""}`} style={memberStyle(r.m)} onClick={onOpen}>
             <span className="gw-rank">{rank}</span>
             <span className="gw-name">{displayName(r.m)}</span>
             <b>{paid?.pts ?? r.pts}</b>

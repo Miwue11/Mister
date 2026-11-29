@@ -2,6 +2,7 @@
 import { Card } from "../../components/Card.jsx";
 import { displayName, formatMillions } from "../../lib/format.js";
 import { idealPaid } from "../../lib/prizes.js";
+import { memberStyle } from "../../lib/members.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
 
 export function SeasonPrizes() {
@@ -21,7 +22,7 @@ export function SeasonPrizes() {
     <Card>
       <div className="row"><h2>Premios de jornada</h2><span className="sub">J{gws[0]}–J{gws[gws.length - 1]}</span></div>
       {rows.map(([m, t]) => (
-        <div key={m} className={`prize-row${m === me ? " me" : ""}`}>
+        <div key={m} className={`prize-row${m === me ? " me" : ""}`} style={memberStyle(m)}>
           <span className="prize-n">{displayName(m)}</span>
           <span className="prize-bar"><i style={{ width: `${(t.pago / max) * 100}%` }} /></span>
           <b>{formatMillions(t.pago)}</b>

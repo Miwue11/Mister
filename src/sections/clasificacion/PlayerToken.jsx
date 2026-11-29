@@ -3,6 +3,7 @@ import { PointsBadge } from "../../components/PointsBadge.jsx";
 import { PlayerPhoto } from "../../components/PlayerPhoto.jsx";
 import { EventChips } from "../../components/EventChips.jsx";
 import { shownPoints } from "../../lib/points.js";
+import { OwnerTag } from "../../components/OwnerTag.jsx";
 import { useSheet } from "../../state/SheetProvider.jsx";
 
 export function PlayerToken({ player }) {
@@ -15,7 +16,7 @@ export function PlayerToken({ player }) {
         <span className="tok-pts"><PointsBadge pts={pts} live={player.vivo} /></span>
       </div>
       <div className="tok-n">{player.ideal && <span className="star" title="En el once ideal">★</span>}{player.nombre}</div>
-      {player.dueno && player.showOwner && <span className="tag own">{player.dueno === "Agustin" ? "Agustín" : player.dueno}</span>}
+      {player.showOwner && <OwnerTag member={player.dueno} />}
       <EventChips events={player.eventos?.filter(e => !["sub_in", "sub_out"].includes(e.c))} />
     </div>
   );
