@@ -1,12 +1,6 @@
-// Diagnóstico de solo lectura: cómo carga Mister más tarjetas del feed.
-import { getHtml, ajax } from "./lib/mister-client.mjs";
-const base = "https://app-mister.mundodeportivo.com/file/forge-app/9df2e7a3/app/dist/js/";
-for (const f of ["views/feed.js", "views/feed.functions.js", "functions.js"]) {
-  const r = await fetch(base + f); const t = await r.text();
-  console.log(`== ${f} ${r.status} ${t.length}`);
-  for (const m of t.matchAll(/.{0,120}(?:\/ajax\/|"feed|'feed|more|offset|lastId|last_id).{0,120}/g)) console.log("  ", m[0].replace(/\s+/g, " ").slice(0, 250));
-}
-await getHtml("/feed");
-for (const [p, d] of [["/ajax/feed", { post: "feed" }], ["/ajax/sw/feed", {}], ["/ajax/more", { post: "feed" }], ["/ajax/feed/more", {}]]) {
-  try { const r = await ajax(p, d); console.log("OK", p, JSON.stringify(r).slice(0, 300)); } catch (e) { console.log("NO", p, e.message); }
-}
+import { getHtml } from "./lib/mister-client.mjs";
+const t = await (await fetch("https://app-mister.mundodeportivo.com/file/forge-app/9df2e7a3/app/dist/js/views/feed.functions.js")).text();
+console.log(t);
+const f = await (await fetch("https://app-mister.mundodeportivo.com/file/forge-app/9df2e7a3/app/dist/js/functions.js")).text();
+const i = f.indexOf("function ajax("); console.log(f.slice(Math.max(0, f.search(/function (ajax|api|request)\w*\(/)), 0) + 0 || 0, 0));
+for (const m of f.matchAll(/function (\w*(?:ajax|Ajax|api|Api)\w*)\s*\([^)]*\)\s*\{[\s\S]{0,700}/g)) console.log("----", m[0].slice(0, 700));
