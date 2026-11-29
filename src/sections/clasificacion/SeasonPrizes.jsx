@@ -1,6 +1,7 @@
 // Dinero que ha pagado Mister en premios de jornada a cada uno (lo que se ha podido leer del muro).
 import { Card } from "../../components/Card.jsx";
 import { displayName, formatMillions } from "../../lib/format.js";
+import { idealPaid } from "../../lib/prizes.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
 
 export function SeasonPrizes() {
@@ -12,6 +13,7 @@ export function SeasonPrizes() {
     const t = (totals[m] ||= { pago: 0, ganadas: 0, ideal: 0 });
     t.pago += p.pago || 0;
     if (p.puesto === 1) t.ganadas++;
+    t.ideal += idealPaid(p);
   }
   const rows = Object.entries(totals).sort((a, b) => b[1].pago - a[1].pago);
   const max = Math.max(...rows.map(([, t]) => t.pago), 1);
@@ -23,10 +25,10 @@ export function SeasonPrizes() {
           <span className="prize-n">{displayName(m)}</span>
           <span className="prize-bar"><i style={{ width: `${(t.pago / max) * 100}%` }} /></span>
           <b>{formatMillions(t.pago)}</b>
-          <small>{t.ganadas ? `${t.ganadas} 🏆` : ""}</small>
+          <small>{t.ganadas ? `${t.ganadas}🏆 ` : ""}{t.ideal ? `${t.ideal}★` : ""}</small>
         </div>
       ))}
-      <div className="note">Lo que paga Mister al acabar cada jornada (por puesto y jugadores en el once ideal). Solo cuenta las jornadas que siguen en el muro de la liga; a partir de ahora se guardan todas.</div>
+      <div className="note">Lo que paga Mister al acabar cada jornada: 7 · 6,5 · 6 · 5,5 · 5 M por puesto y +1 M por cada jugador en el once ideal (★). 🏆 = jornadas ganadas. Solo cuenta las jornadas que siguen en el muro de la liga; a partir de ahora se guardan todas.</div>
     </Card>
   );
 }

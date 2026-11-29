@@ -82,6 +82,9 @@ export async function notifyPrizes(db, numero, premios) {
   const [win, w] = rows[0];
   for (const [m, p] of rows) {
     const mine = m === win ? `¡Has ganado la jornada con ${p.pts} pts!` : `Ganó ${win} (${w.pts} pts). Tú: ${p.puesto}º con ${p.pts} pts.`;
-    await notify(db, [m], { title: `Premios jornada ${numero}`, body: `${mine} Mister te paga ${fmtM(p.pago)}.`, tag: "premios-" + numero, tab: "jornada" });
+    const base = [7e6, 6.5e6, 6e6, 5.5e6, 5e6][p.puesto - 1] ?? 5e6;
+    const stars = Math.max(0, Math.round((p.pago - base) / 1e6));
+    const extra = stars ? ` (${fmtM(base)} por puesto + ${stars} M por el once ideal)` : "";
+    await notify(db, [m], { title: `Premios jornada ${numero}`, body: `${mine} Mister te paga ${fmtM(p.pago)}${extra}.`, tag: "premios-" + numero, tab: "jornada" });
   }
 }

@@ -132,10 +132,11 @@ details.ideal summary{display:flex;justify-content:space-between;align-items:cen
 details.ideal summary::-webkit-details-marker{display:none}
 .ideal-t{font:700 20px "Barlow Condensed";color:#ffd24a}
 .tok .tag.own{font-size:10px;padding:0 6px;margin-top:2px}
-.prize-row{display:grid;grid-template-columns:72px 1fr auto 34px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
+.prize-row{display:grid;grid-template-columns:72px 1fr auto 52px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)}
 .prize-row.me .prize-n{color:var(--ok)}
 .prize-n{font-weight:600}
 .prize-bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden}
 .prize-bar i{display:block;height:100%;background:var(--ok);border-radius:99px}
 .prize-row b{font:700 17px "Barlow Condensed"}
 .prize-row small{font-size:12px;text-align:right}
+.gw-prize.est{color:var(--mut)}

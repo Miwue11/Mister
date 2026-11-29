@@ -1,8 +1,10 @@
-// Tira con los puntos de los 5 en la jornada, de más a menos, y el premio de Mister si ya se ha pagado.
+// Tira con los puntos de los 5 en la jornada, de más a menos, con el premio de Mister
+// (pagado si la jornada ya acabó; estimado si está en juego).
 import { displayName, formatMillions } from "../../lib/format.js";
+import { estimatePrize, idealPaid } from "../../lib/prizes.js";
 import { useLiga } from "../../state/LigaProvider.jsx";
 
-export function GameweekScores({ equipos, premios, onOpen }) {
+export function GameweekScores({ equipos, premios, live, onOpen }) {
   const { me } = useLiga();
   const rows = Object.entries(equipos || {}).map(([m, e]) => ({ m, pts: e.puntos, ideal: e.enIdeal || 0 }));
   for (const [m, p] of Object.entries(premios || {})) if (!rows.some(r => r.m === m)) rows.push({ m, pts: p.pts, ideal: 0 });
@@ -10,14 +12,20 @@ export function GameweekScores({ equipos, premios, onOpen }) {
   if (!rows.length) return null;
   return (
     <div className="gw-scores">
-      {rows.map((r, i) => (
-        <button key={r.m} className={`gw-score${r.m === me ? " me" : ""}${premios?.[r.m] ? " prized" : ""}`} onClick={onOpen}>
-          <span className="gw-rank">{premios?.[r.m]?.puesto ?? i + 1}</span>
-          <span className="gw-name">{displayName(r.m)}{r.ideal ? <span className="star" title={`${r.ideal} en el once ideal`}>★{r.ideal}</span> : null}</span>
-          <b>{premios?.[r.m]?.pts ?? r.pts}</b>
-          {premios?.[r.m] && <span className="gw-prize">+{formatMillions(premios[r.m].pago)}</span>}
-        </button>
-      ))}
+      {rows.map((r, i) => {
+        const paid = premios?.[r.m];
+        const rank = paid?.puesto ?? i + 1;
+        const stars = paid ? idealPaid(paid) : r.ideal;
+        const prize = paid ? `+${formatMillions(paid.pago)}` : live ? `≈ +${formatMillions(estimatePrize(rank, r.ideal))}` : null;
+        return (
+          <button key={r.m} className={`gw-score${r.m === me ? " me" : ""}${prize ? " prized" : ""}`} onClick={onOpen}>
+            <span className="gw-rank">{rank}</span>
+            <span className="gw-name">{displayName(r.m)}{stars ? <span className="star" title={`${stars} en el once ideal (+${stars} M)`}>★{stars}</span> : null}</span>
+            <b>{paid?.pts ?? r.pts}</b>
+            {prize && <span className={`gw-prize${paid ? "" : " est"}`}>{prize}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

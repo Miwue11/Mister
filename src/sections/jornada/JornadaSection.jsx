@@ -12,8 +12,8 @@ import { useGameweek } from "./useGameweek.js";
 const STATUS = { ongoing: "En juego", finished: "Finalizada", pending: "Próxima", upcoming: "Próxima" };
 
 function PrizeNote({ data, isCurrent }) {
-  if (data.premios) return <div className="note">Premios pagados por Mister al acabar la jornada (por puesto y once ideal).</div>;
-  if (isCurrent && data.estado !== "finished") return <div className="note">Mister paga los premios al acabar la jornada: aparecerán aquí.</div>;
+  if (data.premios) return <div className="note">Premios pagados por Mister: 1º 7 M · 2º 6,5 M · 3º 6 M · 4º 5,5 M · 5º 5 M, y +1 M por cada jugador en el once ideal (★).</div>;
+  if (isCurrent && data.estado !== "finished") return <div className="note">Premio estimado (≈) con la clasificación y el once ideal de ahora: puesto (7 · 6,5 · 6 · 5,5 · 5 M) + 1 M por jugador en el once ideal. El real lo paga Mister al acabar.</div>;
   return <div className="note">Mister aún no ha publicado los premios de esta jornada (o ya no están en el muro).</div>;
 }
 
@@ -33,7 +33,7 @@ export function JornadaSection({ goTo }) {
           <div className="note">{loading ? "Cargando jornada…" : "Esta jornada aún no está guardada. Se van archivando solas en los próximos minutos."}</div>
         ) : (
           <>
-            <GameweekScores equipos={data.equipos} premios={data.premios} onOpen={() => goTo("clasificacion")} />
+            <GameweekScores equipos={data.equipos} premios={data.premios} live={isCurrent && !data.premios && data.estado !== "finished"} onOpen={() => goTo("clasificacion")} />
             <PrizeNote data={data} isCurrent={isCurrent} />
             {isCurrent && <div className="note">Puntos de Mister. Se actualiza cada 5 minutos · última lectura {formatWhen(data.actualizado)}.</div>}
           </>
