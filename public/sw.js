@@ -10,8 +10,8 @@ self.addEventListener("push", e => {
   e.waitUntil(self.registration.showNotification(m.title || "Cláusulas virtuales", {
     body: m.body || "",
     tag: m.tag || undefined,
-    icon: "icon-192.png",
-    badge: "icon-192.png",
+    icon: "icono-192.png",
+    badge: "icono-192.png",
     data: { tab: m.tab || "", url: m.url || "" }
   }));
 });
