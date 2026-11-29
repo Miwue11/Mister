@@ -5,19 +5,30 @@ import { Bench } from "./Bench.jsx";
 import { HistoryBars } from "./HistoryBars.jsx";
 import { Pitch } from "./Pitch.jsx";
 
-export function TeamRow({ rank, member, team, numero, isMe }) {
+function Move({ n }) {
+  if (!n) return <span className="t-move eq">=</span>;
+  return <span className={`t-move ${n > 0 ? "up" : "dn"}`}>{n > 0 ? "▲" : "▼"}{Math.abs(n)}</span>;
+}
+
+export function TeamRow({ rank, member, team, numero, isMe, view = "general", move = 0, gap = 0 }) {
+  const general = view === "general";
   const fin = useFinance(member);
   const pending = (team.alineacion || []).filter(p => !p.jugado).length;
   return (
     <details className={`card team${isMe ? " me" : ""}`}>
       <summary>
-        <span className="t-rank">{rank}</span>
+        <span className="t-rank">{rank}{general && <Move n={move} />}</span>
         <span className="t-avatar">{displayName(member)[0]}</span>
         <span className="t-name">
           <b>{displayName(member)}</b>
-          <span className="sub">{team.total != null ? `${team.total} pts` : ""}{fin?.valor ? ` · ${formatMoney(fin.valor)}` : ""}</span>
+          <span className="sub">
+            {general ? (gap > 0 ? `a ${gap} pts del líder` : "líder") : `${team.total ?? "–"} pts en total`}
+            {fin?.valor ? ` · ${formatMoney(fin.valor)}` : ""}
+          </span>
         </span>
-        <span className="t-gw"><small>J{numero}</small><b>{team.puntos}</b></span>
+        {general
+          ? <span className="t-gw"><small>+{team.puntos} en J{numero}</small><b>{team.total ?? "–"}</b></span>
+          : <span className="t-gw"><small>J{numero}</small><b>{team.puntos}</b></span>}
       </summary>
       <div className="t-body">
         <div className="sub">

@@ -141,3 +141,5 @@ details.ideal summary::-webkit-details-marker{display:none}
 .prize-row small{font-size:12px;text-align:right}
 .gw-prize.est{color:var(--mut)}
 .gw-stars{position:absolute;left:10px;bottom:4px;font-size:11px;font-weight:700;color:#ffd24a}
+.t-rank{display:flex;flex-direction:column;align-items:center;line-height:1}
+.t-move{font:700 11px Barlow,sans-serif;margin-top:2px}.t-move.up{color:var(--ok)}.t-move.dn{color:#ff6b6b}.t-move.eq{color:var(--mut)}
