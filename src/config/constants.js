@@ -33,7 +33,7 @@ export const TABS = [
 
 // Clave pública de avisos (Firebase → Configuración del proyecto → Cloud Messaging → Certificados web push).
 // No es secreta. Vacía = el botón de avisos explica que falta configurarla.
-export const VAPID_KEY = "";
+export const VAPID_KEY = "BLQ_Gt-j8x-tcHBnkQZPnHwqxBNiFrWDNkkxa8z1XPiHLPuJrfVrIQ8rP5bAn_qccwmcziTUF8kC3DNZweBm-L0";
 
 // Premios de jornada de la liga (los paga Mister): por puesto + 1 M por cada jugador en el once ideal.
 export const PRIZE_BY_RANK = [7000000, 6500000, 6000000, 5500000, 5000000];
