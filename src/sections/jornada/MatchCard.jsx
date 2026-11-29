@@ -26,7 +26,7 @@ function TeamColumn({ teamId, players, laliga }) {
         if (!list.length) return null;
         return (
           <div key={pos} className="mt-line">
-            <div className="mt-line-h"><span className={`pos pos${pos} pos-sm`}>{POSITIONS[pos]}</span>{list.length === 1 ? one : many}{scored && <b>{sum(list)}</b>}</div>
+            <div className="mt-line-h"><span className={`pos pos${pos} pos-sm`}>{POSITIONS[pos]}</span>{list.length === 1 ? one : many}</div>
             {list.map(p => <MatchPlayerRow key={p.id} player={p} />)}
           </div>
         );
