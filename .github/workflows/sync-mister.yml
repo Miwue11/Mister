@@ -35,9 +35,3 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DIAG: ${{ github.event.inputs.diag }}
         run: node sync-mister.mjs
-      - name: Sondeo de jornada (temporal)
-        if: github.event.inputs.diag == 'jornada'
-        working-directory: sync
-        env:
-          MISTER_COOKIE: ${{ secrets.MISTER_COOKIE }}
-        run: node probe-gameweek.mjs || true

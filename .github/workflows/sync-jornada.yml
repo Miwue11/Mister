@@ -1,0 +1,30 @@
+name: Jornada en directo
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # cada 10 minutos (GitHub puede retrasarlo unos minutos)
+  workflow_dispatch: {}
+
+concurrency:
+  group: sync-jornada
+  cancel-in-progress: false
+
+jobs:
+  jornada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar dependencias
+        working-directory: sync
+        run: npm install --no-audit --no-fund
+      - name: Leer la jornada de Mister
+        working-directory: sync
+        env:
+          MISTER_COOKIE: ${{ secrets.MISTER_COOKIE }}
+          MISTER_X_AUTH: ${{ secrets.MISTER_X_AUTH }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node jornada.mjs

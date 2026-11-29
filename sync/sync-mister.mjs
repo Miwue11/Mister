@@ -1,49 +1,13 @@
 // Lee la liga de Mister (solo lectura) y copia jugadores, dueños y cláusulas a Firebase.
 // Usa los endpoints internos de la web de Mister con la sesión de una cuenta de la liga.
 // Nunca escribe nada en Mister.
-import admin from "firebase-admin";
+import { ajax, getHtml, hasCookie, sleep } from "./lib/mister-client.mjs";
+import { initDb } from "./lib/firebase.mjs";
+import { syncLeagueTable } from "./jornada.mjs";
 
-const BASE = "https://mister.mundodeportivo.com";
-const COOKIE = (process.env.MISTER_COOKIE || "").trim();
 const COMMUNITY = (process.env.MISTER_COMMUNITY_ID || "").trim();
-let xAuth = (process.env.MISTER_X_AUTH || "").trim();
 const MEMBERS = ["Miguel", "Agustin", "Jaime", "Carlos", "David"];
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-
-function headers(extra = {}) {
-  const h = { "User-Agent": UA, Origin: BASE, Referer: BASE + "/feed", Cookie: COOKIE, ...extra };
-  if (xAuth) h["x-auth"] = xAuth;
-  return h;
-}
-
-async function getHtml(path) {
-  const r = await fetch(BASE + path, { headers: headers({ Accept: "text/html,*/*" }), redirect: "manual" });
-  if (r.status >= 300 && r.status < 400) throw new Error(`SESION: ${path} redirige a ${r.headers.get("location") || "?"} (la sesión ha caducado)`);
-  if (!r.ok) throw new Error(`${path} → HTTP ${r.status}`);
-  const html = await r.text();
-  const m = html.match(/_FG_cfg\s*=\s*\{[\s\S]{0,4000}?["']?auth["']?\s*:\s*["']([^"']+)["']/);
-  if (m) xAuth = m[1];
-  return html;
-}
-
-async function ajax(path, data = {}) {
-  const body = new URLSearchParams(Object.entries(data).map(([k, v]) => [k, String(v)]));
-  for (let i = 0; i < 2; i++) {
-    const r = await fetch(BASE + path, {
-      method: "POST", body,
-      headers: headers({ Accept: "*/*", "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" })
-    });
-    if (r.status === 401 && i === 0) { await getHtml("/team"); continue; }
-    if (r.status === 429) { await sleep(5000); continue; }
-    if (!r.ok) throw new Error(`${path} → HTTP ${r.status}`);
-    const t = await r.text();
-    if (!t) return {};
-    try { return JSON.parse(t); } catch { throw new Error(`${path} no devolvió JSON (¿sesión caducada?)`); }
-  }
-  throw new Error(`${path} → sin respuesta válida`);
-}
+const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 
 function parseStandings(html) {
   const out = [], seen = new Set();
@@ -113,7 +77,7 @@ function autoMap(managers, saved) {
 
 // Solo lee la fecha de caducidad del token (campo exp); el token no se imprime nunca.
 function tokenExpiry() {
-  const t = (COOKIE.match(/(?:^|;\s*)token=([^;]+)/) || [])[1];
+  const t = ((process.env.MISTER_COOKIE || "").match(/(?:^|;\s*)token=([^;]+)/) || [])[1];
   if (!t) return null;
   try {
     const p = JSON.parse(Buffer.from(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
@@ -122,12 +86,10 @@ function tokenExpiry() {
 }
 
 async function main() {
-  if (!process.env.FIREBASE_SERVICE_ACCOUNT) throw new Error("Falta el secreto FIREBASE_SERVICE_ACCOUNT");
-  admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
-  const db = admin.firestore();
+  const db = initDb();
   const estado = db.doc("mister/estado");
   try {
-    if (!COOKIE) throw new Error("Falta el secreto MISTER_COOKIE");
+    if (!hasCookie()) throw new Error("Falta el secreto MISTER_COOKIE");
     const exp = tokenExpiry();
     console.log("La sesión de Mister caduca:", exp ? new Date(exp).toISOString() : "no se sabe (el token no trae fecha)");
     if (COMMUNITY) await getHtml(`/action/change?id_community=${encodeURIComponent(COMMUNITY)}`).catch(() => {});
@@ -265,6 +227,7 @@ async function main() {
       ok: true, fecha: now, ultimaOk: now, error: null, caduca: tokenExpiry(),
       managers, saldo, jugadores: found.length, sinDueno, nuevos, cambios, quitados
     });
+    await syncLeagueTable(db).catch(e => console.warn("Tabla de LaLiga no disponible:", e.message));
     console.log(`Hecho: ${nuevos} nuevos, ${cambios} cambios de dueño, ${quitados} quitados, ${sinDueno} de mánagers sin asignar`);
   } catch (e) {
     console.error("ERROR:", e.message);
