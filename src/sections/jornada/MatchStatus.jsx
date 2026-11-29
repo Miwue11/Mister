@@ -27,8 +27,8 @@ export function MatchScore({ match }) {
 export function MatchLabel({ match }) {
   if (isLive(match.estado)) {
     // El texto de Mister es el fiable («En juego 33’», «En juego HT’»); su campo minute va por partes.
-    const t = String(match.texto || "").replace(/^en juego\s*/i, "").trim();
-    const label = /^(ht|descanso)/i.test(t) ? "Descanso" : t ? `En juego ${t}` : "En juego";
+    const t = String(match.minutoTexto || match.texto || "").replace(/^en juego\s*/i, "").trim();
+    const label = /^(ht|desc|med|half)/i.test(t) ? "Descanso" : t ? `En juego ${t}` : "En juego";
     return <span className="ms-chip live">{label}</span>;
   }
   if (isPlayed(match.estado)) return <span className="ms-chip">Final</span>;

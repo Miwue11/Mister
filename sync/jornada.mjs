@@ -4,7 +4,7 @@
 import { ajax, getHtml, hasCookie, sleep, unwrap } from "./lib/mister-client.mjs";
 import { initDb } from "./lib/firebase.mjs";
 import { notifyGameweekStart, notifyOperations, notifyPrizes } from "./lib/avisos.mjs";
-import { eventPoints, fetchComuniazo, matchRatings, ratingPoints } from "./lib/comuniazo.mjs";
+import { eventPoints, fetchComuniazo, fetchMinute, matchRatings, ratingPoints } from "./lib/comuniazo.mjs";
 
 const num = v => (v === null || v === undefined || v === "" || v === "-" || v === "?" || isNaN(+v) ? null : +v);
 const EVENT_KEYS = new Set(["goal", "assist", "penalty", "penalty_saved", "saved_penalty", "penalty_failed", "missed_penalty", "own_goal", "yellow", "second_yellow", "double", "red", "sub_in", "sub_out", "saves"]);
@@ -166,6 +166,7 @@ async function applyLiveRatings(partidos, equipos) {
       n++;
     }
     match.fuenteDirecto = "sofascore";
+    match.minutoTexto = await fetchMinute(found.box.url).catch(() => null);
     console.log(`Comuniazo: ${n} notas en directo para el partido ${match.id}`);
   }
   // El once de cada uno y sus totales siguen a esos puntos en directo.

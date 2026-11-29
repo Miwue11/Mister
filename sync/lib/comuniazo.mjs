@@ -23,8 +23,19 @@ export async function fetchComuniazo() {
       const nota = parseFloat(String(m[4]).replace(",", "."));
       jugadores.push({ slug: m[1], nombre: decode(m[3]), pos: +m[2], nota: Number.isFinite(nota) ? nota : null });
     }
-    return { id: (b.match(/data-id="(\d+)"/) || [])[1], local, visitante, provisional: /Puntos provisionales/.test(b), jugadores };
+    const url = (b.match(/href="(https:\/\/www\.comuniazo\.com\/laliga\/[^"]+)"/) || [])[1] || null;
+    return { id: (b.match(/data-id="(\d+)"/) || [])[1], url, local, visitante, provisional: /Puntos provisionales/.test(b), jugadores };
   });
+}
+
+// Minuto del partido según Comuniazo («53'», «Descanso»…). El de Mister a veces se queda atrás.
+export async function fetchMinute(url) {
+  if (!url) return null;
+  const r = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(10000) });
+  if (!r.ok) return null;
+  const html = await r.text();
+  const f = (html.match(/class="tz pulse"[^>]*data-format="([^"]*)"/) || html.match(/data-format="([^"]*)"[^>]*class="tz pulse"/) || [])[1];
+  return f ? decode(f) : null;
 }
 
 // Tabla de Mister (sistema SofaScore): nota → puntos.
