@@ -114,6 +114,13 @@ async function main() {
     if (process.env.DIAG && pool[0]) console.log("DIAG pool campos:", JSON.stringify(Object.fromEntries(Object.entries(pool[0]).filter(([k, v]) => typeof v !== "object"))).slice(0, 900));
     const owned = pool.filter(p => p && p.id && ids.has(String(p.id_uc || "")));
     console.log(`Jugadores en la competición: ${pool.length}, con dueño en la liga: ${owned.length}`);
+    // Todos los jugadores de LaLiga, compactos, para el juego propio (Mister-Juego).
+    const compact = pool.filter(p => p && p.id).map(p => ({
+      id: String(p.id), n: String(p.name || "").trim(), eq: Number(p.id_team) || 0, pos: Number(p.position) || 0,
+      v: Math.round(+p.value || 0), vp: Math.round(+p.prev_value || 0), pts: Number(p.points) || 0, avg: Number(p.avg) || 0
+    }));
+    if (compact.length > 100) await db.doc("pool/actual").set({ jugadores: compact, fecha: Date.now() })
+      .catch(e => console.warn("Pool no guardado:", e.message));
 
     if (process.env.DIAG) {
       const u = stHtml.match(/_FG_user\s*=\s*\{[\s\S]{0,30000}?\};/);
