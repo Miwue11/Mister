@@ -4,6 +4,7 @@
 import { ajax, getHtml, hasCookie, sleep, unwrap } from "./lib/mister-client.mjs";
 import { initDb } from "./lib/firebase.mjs";
 import { notifyGameweekStart, notifyOperations, notifyPrizes } from "./lib/avisos.mjs";
+import { eventPoints, fetchComuniazo, matchRatings, ratingPoints } from "./lib/comuniazo.mjs";
 
 const num = v => (v === null || v === undefined || v === "" || v === "-" || v === "?" || isNaN(+v) ? null : +v);
 const EVENT_KEYS = new Set(["goal", "assist", "penalty", "penalty_saved", "saved_penalty", "penalty_failed", "missed_penalty", "own_goal", "yellow", "second_yellow", "double", "red", "sub_in", "sub_out", "saves"]);
@@ -143,10 +144,49 @@ async function readGameweek(gwId, ctx) {
   return { gw, status, partidos: buildMatches(gw, owners), ideal, equipos };
 }
 
+// Partidos en juego: nota de SofaScore (vía Comuniazo, cada ~60 s) → puntos con la tabla de Mister + goles y tarjetas.
+// Al acabar el partido mandan los puntos oficiales de Mister. Si Comuniazo falla, se quedan los de Mister.
+async function applyLiveRatings(partidos, equipos) {
+  const live = partidos.filter(p => !["played", "fixture"].includes(p.estado));
+  if (!live.length) return;
+  let boxes;
+  try { boxes = await fetchComuniazo(); } catch (e) { console.warn("Comuniazo:", e.message); return; }
+  const override = {};
+  for (const match of live) {
+    const players = Object.values(match.jugadores || {}).flat();
+    const found = matchRatings(boxes, players);
+    if (!found) { console.warn(`Comuniazo: sin datos para el partido ${match.id}`); continue; }
+    let n = 0;
+    for (const p of players) {
+      const nota = found.map[p.id];
+      if (nota == null) continue;
+      const pts = ratingPoints(nota) + eventPoints(p.eventos, p.pos);
+      Object.assign(p, { nota, ptsMister: p.pts, pts, fuente: "sofascore" });
+      override[p.id] = { pts, nota };
+      n++;
+    }
+    match.fuenteDirecto = "sofascore";
+    console.log(`Comuniazo: ${n} notas en directo para el partido ${match.id}`);
+  }
+  // El once de cada uno y sus totales siguen a esos puntos en directo.
+  for (const e of Object.values(equipos)) {
+    let delta = 0;
+    for (const p of e.alineacion || []) {
+      const o = override[p.id];
+      if (!o) continue;
+      delta += o.pts - (p.pts || 0);
+      Object.assign(p, { ptsMister: p.pts, pts: o.pts, nota: o.nota, vivo: true, fuente: "sofascore" });
+    }
+    for (const p of e.banquillo || []) if (override[p.id]) Object.assign(p, { pts: override[p.id].pts, nota: override[p.id].nota, vivo: true });
+    if (delta) { e.puntos = (e.puntos || 0) + delta; if (e.total != null) e.total += delta; }
+  }
+}
+
 export async function syncJornada(db, { quick = false } = {}) {
   const ctx = await leagueContext(db);
   const gwId = await currentGameweekId();
   const { gw, status, partidos, ideal, equipos } = await readGameweek(gwId, ctx);
+  await applyLiveRatings(partidos, equipos);
   const now = Date.now();
   const numero = status.gameweek ?? null;
 

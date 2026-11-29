@@ -37,7 +37,10 @@ export function LeaguePlayerCard({ player }) {
           <b>{shortName(player.nombre)}</b>
           <EventIcons events={player.eventos} />
         </span>
-        <span className={`lpc-pts t-${pointsTier(pts)}${player.vivo ? " live" : ""}`}>{pts ?? "–"}</span>
+        <span className="lpc-r">
+          <span className={`lpc-pts t-${pointsTier(pts)}${player.vivo ? " live" : ""}`}>{pts ?? "–"}</span>
+          {player.nota != null && <small className="lpc-nota" title="Nota de SofaScore">{String(player.nota).replace(".", ",")}</small>}
+        </span>
       </span>
     </button>
   );

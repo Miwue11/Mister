@@ -16,7 +16,10 @@ export function MatchPlayerRow({ player }) {
           <EventChips events={player.eventos} />
         </div>
       </div>
-      <PointsBadge pts={shownPoints(player)} live={player.vivo} />
+      <span className="mp-r">
+        <PointsBadge pts={shownPoints(player)} live={player.vivo} />
+        {player.nota != null && <small className="lpc-nota">{String(player.nota).replace(".", ",")}</small>}
+      </span>
     </div>
   );
 }

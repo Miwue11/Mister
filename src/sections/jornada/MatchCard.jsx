@@ -62,7 +62,7 @@ export function MatchCard({ match }) {
         <div className="mc-team"><TeamCrest teamId={match.visitante} laliga={laliga} size={46} /><span>{teamName(match.visitante, laliga)}</span></div>
       </summary>
       <Segmented options={VIEWS} value={view} onChange={setView} />
-      {isLive(match.estado) && <div className="sub mc-live live-txt">Puntos en directo (nota de SofaScore): pueden cambiar hasta el final.</div>}
+      {isLive(match.estado) && <div className="sub mc-live live-txt">{match.fuenteDirecto === "sofascore" ? "En directo: nota de SofaScore al minuto (vía Comuniazo) con la tabla de Mister + goles y tarjetas. Al acabar quedan los puntos oficiales de Mister." : "Puntos en directo de Mister: pueden cambiar hasta el final."}</div>}
       {!started && <div className="sub mc-live">Aún no ha empezado: los puntos salen en cuanto ruede el balón.</div>}
       {view === "liga" ? <LeagueGrid match={match} /> : (
         <div className="mt-grid">
