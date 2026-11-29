@@ -5,6 +5,10 @@ import { App } from "./App.jsx";
 import { LigaProvider } from "./state/LigaProvider.jsx";
 import { ToastProvider } from "./state/ToastProvider.jsx";
 import { SheetProvider } from "./state/SheetProvider.jsx";
+import { applyTheme, watchSystemTheme } from "./lib/theme.js";
+
+applyTheme();
+watchSystemTheme();
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
