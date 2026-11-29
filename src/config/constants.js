@@ -20,6 +20,8 @@ export const POSITIONS = { 1: "PT", 2: "DF", 3: "MC", 4: "DL" };
 export const MISTER_CDN = "https://cdn-mister.mundodeportivo.com/";
 
 export const TABS = [
+  { id: "jornada", label: "Jornada" },
+  { id: "clasificacion", label: "Clasificación" },
   { id: "plantillas", label: "Plantillas" },
   { id: "subir", label: "Subir cláusula" },
   { id: "clausulazo", label: "Clausulazo" },

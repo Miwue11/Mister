@@ -1,0 +1,20 @@
+import { EventChips } from "../../components/EventChips.jsx";
+import { PointsBadge } from "../../components/PointsBadge.jsx";
+import { POSITIONS } from "../../config/constants.js";
+import { displayName } from "../../lib/format.js";
+
+export function MatchPlayerRow({ player }) {
+  return (
+    <div className={`mp${player.dueno ? " mine" : ""}`}>
+      <span className={`pos pos${player.pos} pos-sm`}>{POSITIONS[player.pos] || "?"}</span>
+      <div className="mp-n">
+        <div className="mp-name">{player.nombre}</div>
+        <div className="mp-sub">
+          {player.dueno && <span className="tag own">{displayName(player.dueno)}</span>}
+          <EventChips events={player.eventos} />
+        </div>
+      </div>
+      <PointsBadge pts={player.jugado ? player.pts : null} />
+    </div>
+  );
+}

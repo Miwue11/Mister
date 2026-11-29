@@ -9,7 +9,7 @@ import { useLiga } from "./state/LigaProvider.jsx";
 // La primera vez, si este móvil aún no tiene dueño, abre «Liga» para elegirlo.
 function useInitialTab() {
   const { ready, me, canWrite } = useLiga();
-  const [tab, setTab] = useState("plantillas");
+  const [tab, setTab] = useState("jornada");
   const decided = useRef(false);
   useEffect(() => {
     if (!ready || decided.current) return;
