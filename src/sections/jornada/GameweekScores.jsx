@@ -20,8 +20,9 @@ export function GameweekScores({ equipos, premios, live, onOpen }) {
         return (
           <button key={r.m} className={`gw-score${r.m === me ? " me" : ""}${prize ? " prized" : ""}`} onClick={onOpen}>
             <span className="gw-rank">{rank}</span>
-            <span className="gw-name">{displayName(r.m)}{stars ? <span className="star" title={`${stars} en el once ideal (+${stars} M)`}>★{stars}</span> : null}</span>
+            <span className="gw-name">{displayName(r.m)}</span>
             <b>{paid?.pts ?? r.pts}</b>
+            {stars ? <span className="gw-stars" title={`${stars} en el once ideal (+${stars} M)`}>★{stars}</span> : null}
             {prize && <span className={`gw-prize${paid ? "" : " est"}`}>{prize}</span>}
           </button>
         );
