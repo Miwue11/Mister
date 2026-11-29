@@ -143,7 +143,7 @@ async function readGameweek(gwId, ctx) {
   return { gw, status, partidos: buildMatches(gw, owners), ideal, equipos };
 }
 
-export async function syncJornada(db) {
+export async function syncJornada(db, { quick = false } = {}) {
   const ctx = await leagueContext(db);
   const gwId = await currentGameweekId();
   const { gw, status, partidos, ideal, equipos } = await readGameweek(gwId, ctx);
@@ -164,8 +164,8 @@ export async function syncJornada(db) {
   const firstTs = Math.min(...partidos.map(p => p.ts).filter(Boolean));
   if (Number.isFinite(firstTs)) await notifyGameweekStart(db, { numero, start: firstTs }).catch(e => console.warn("Aviso de inicio:", e.message));
 
-  await backfill(db, ctx, gw.gameweeks || [], numero);
-  return { numero, gameweeks: gw.gameweeks || [] };
+  if (!quick) await backfill(db, ctx, gw.gameweeks || [], numero);
+  return { numero, gameweeks: gw.gameweeks || [], live };
 }
 
 // Guarda poco a poco las jornadas ya jugadas que aún no están en Firestore.
@@ -232,12 +232,29 @@ async function maybePremios(db, gameweeks, current) {
   await syncPremios(db);
 }
 
+const LIVE_EVERY_MS = 45_000;
+const LIVE_WINDOW_MS = 4.5 * 60_000;
+
+async function liveLoop(db) {
+  const end = Date.now() + LIVE_WINDOW_MS;
+  while (Date.now() + LIVE_EVERY_MS < end) {
+    await sleep(LIVE_EVERY_MS);
+    try {
+      const { live } = await syncJornada(db, { quick: true });
+      if (!live) break;
+    } catch (e) { console.warn("Lectura en directo:", e.message); }
+  }
+}
+
 async function main() {
   const db = initDb();
   try {
     if (!hasCookie()) throw new Error("Falta el secreto MISTER_COOKIE");
-    const { numero, gameweeks } = await syncJornada(db);
+    const { numero, gameweeks, live } = await syncJornada(db);
     await maybePremios(db, gameweeks, numero).catch(e => console.warn("Premios:", e.message));
+    // Con partidos en juego, la misma ejecución sigue leyendo cada ~45 s hasta que arranque la siguiente,
+    // así los puntos en directo se ven casi al momento (GitHub no deja programar menos de 5 minutos).
+    if (live) await liveLoop(db);
   } catch (e) {
     console.error("ERROR:", e.message);
     process.exitCode = 1;
