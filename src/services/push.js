@@ -30,7 +30,7 @@ export async function enablePush(member) {
   if (!token) throw new UserError("El navegador no ha dado permiso para avisos");
   await setDoc(doc(db, "avisos", member), { tokens: arrayUnion(token), actualizado: Date.now() }, { merge: true });
   localStorage.setItem(KEY, token);
-  reg.showNotification("Avisos activados", { body: "Te avisaremos de clausulazos, operaciones y premios.", icon: "icon-192.png", tag: "avisos-ok" });
+  reg.showNotification("Avisos activados", { body: "Te avisaremos de clausulazos, operaciones y premios.", icon: "icono-192.png", tag: "avisos-ok" });
 }
 
 export async function disablePush(member) {
