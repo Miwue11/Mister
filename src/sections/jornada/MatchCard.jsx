@@ -2,23 +2,20 @@
 import { TeamCrest, teamName } from "../../components/TeamCrest.jsx";
 import { useLiga } from "../../state/LigaProvider.jsx";
 import { POSITIONS } from "../../config/constants.js";
-import { isLive, shownPoints } from "../../lib/points.js";
+import { isLive } from "../../lib/points.js";
 import { MatchPlayerRow } from "./MatchPlayerRow.jsx";
 import { MatchLabel, MatchScore } from "./MatchStatus.jsx";
 
 const byPoints = (a, b) => (b.pts ?? -99) - (a.pts ?? -99);
 const LINES = [[1, "Portero", "Porteros"], [2, "Defensa", "Defensas"], [3, "Centrocampista", "Centrocampistas"], [4, "Delantero", "Delanteros"]];
-const sum = list => list.reduce((t, p) => t + (shownPoints(p) || 0), 0);
 
 // Jugadores de un equipo por líneas: portero, defensas, centrocampistas y delanteros.
 function TeamColumn({ teamId, players, laliga }) {
   const all = players || [];
-  const scored = all.some(p => shownPoints(p) != null);
   return (
     <div className="mt-col">
       <div className="mt-head">
         <TeamCrest teamId={teamId} laliga={laliga} size={22} /> {teamName(teamId, laliga)}
-        {scored && <span className="mt-sum">{sum(all)} pts</span>}
       </div>
       {!all.length && <div className="sub">Sin alineación todavía.</div>}
       {LINES.map(([pos, one, many]) => {
