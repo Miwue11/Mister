@@ -18,8 +18,16 @@ function clauseFrom(d) {
   };
 }
 
+let diagHecho = false;
 function fichaFrom(r, currentGw) {
   const p = r.player || {};
+  // Diagnóstico (solo con DIAG): qué trae cada jornada de un jugador (puntos por fuente, etc.). Sin datos de cuentas.
+  if (process.env.DIAG && !diagHecho && (r.points || []).length) {
+    diagHecho = true;
+    const ult = [...r.points].reverse().find(j => j.teamPlayed) || r.points[r.points.length - 1];
+    console.log("DIAG ficha claves:", Object.keys(r).join(","));
+    console.log("DIAG ficha jornada:", JSON.stringify(ult).slice(0, 1500));
+  }
   const jornadas = (r.points || [])
     .filter(j => currentGw == null || j.number <= currentGw)
     .map(j => ({ n: j.number, pts: n(j.points?.points), jugo: !!j.teamPlayed, rival: n(j.rivalId) }));
