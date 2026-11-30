@@ -69,6 +69,27 @@ function tokenExpiry() {
   } catch { return null; }
 }
 
+// Fichas para Mister-Juego: los jugadores de su mercado, los que tiene alguien en el juego
+// y los que alguien ha abierto (fichasPedidas). Solo lectura en Mister.
+async function fichasJuego(db, hechas, gwNum, pool) {
+  const ids = new Set();
+  const m = await db.doc("juego/mercado").get();
+  (m.exists ? m.data().items || [] : []).forEach(i => ids.add(String(i.id)));
+  (await db.collection("juegoFichajes").get()).docs.forEach(d => ids.add(d.id));
+  const pedidas = (await db.collection("fichasPedidas").limit(60).get()).docs;
+  pedidas.forEach(d => ids.add(d.id));
+  const nombre = Object.fromEntries((pool || []).map(p => [String(p.id), String(p.name || "").trim()]));
+  let n = 0;
+  for (const id of ids) {
+    if (hechas.has("m" + id) || n >= 80) continue;
+    const c = await playerInfo(id, gwNum).catch(() => null);
+    if (c?.ficha) { await db.doc("fichas/m" + id).set({ nombre: nombre[id] || "", ...c.ficha, sync: Date.now() }); n++; }
+    await sleep(300);
+  }
+  for (const d of pedidas) await d.ref.delete();
+  console.log(`Fichas del juego: ${n}`);
+}
+
 async function main() {
   const db = initDb();
   const estado = db.doc("mister/estado");
@@ -233,6 +254,7 @@ async function main() {
     });
     for (const [id, ficha] of fichas) await db.doc("fichas/" + id).set(ficha);
     console.log(`Fichas guardadas: ${fichas.length}`);
+    await fichasJuego(db, new Set(fichas.map(([id]) => id)), gwNum, pool).catch(e => console.warn("Fichas del juego:", e.message));
     await syncLeagueTable(db).catch(e => console.warn("Tabla de LaLiga no disponible:", e.message));
     await syncPremios(db).catch(e => console.warn("Premios no disponibles:", e.message));
     console.log(`Hecho: ${nuevos} nuevos, ${cambios} cambios de dueño, ${quitados} quitados, ${sinDueno} de mánagers sin asignar`);
