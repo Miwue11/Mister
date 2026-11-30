@@ -69,25 +69,37 @@ function tokenExpiry() {
   } catch { return null; }
 }
 
-// Fichas para Mister-Juego: los jugadores de su mercado, los que tiene alguien en el juego
-// y los que alguien ha abierto (fichasPedidas). Solo lectura en Mister.
+// Fichas para Mister-Juego (Cantal League): los jugadores del mercado y de las plantillas de TODAS las ligas,
+// más los que alguien ha abierto (fichasPedidas). Se rehace cada ficha que tenga más de 12 h. Solo lectura en Mister.
 async function fichasJuego(db, hechas, gwNum, pool) {
   const ids = new Set();
-  const m = await db.doc("juego/mercado").get();
-  (m.exists ? m.data().items || [] : []).forEach(i => ids.add(String(i.id)));
-  (await db.collection("juegoFichajes").get()).docs.forEach(d => ids.add(d.id));
-  const pedidas = (await db.collection("fichasPedidas").limit(60).get()).docs;
-  pedidas.forEach(d => ids.add(d.id));
+  const ligas = (await db.collection("ligas").get()).docs;
+  for (const l of ligas) {
+    const m = await db.doc(`ligas/${l.id}/juego/mercado`).get();
+    (m.exists ? m.data().items || [] : []).forEach(i => ids.add(String(i.id)));
+    (await db.collection(`ligas/${l.id}/juegoFichajes`).get()).docs.forEach(d => ids.add(d.id));
+  }
+  const pedidas = (await db.collection("fichasPedidas").limit(80).get()).docs;
+  const pedidasIds = new Set(pedidas.map(d => d.id));
   const nombre = Object.fromEntries((pool || []).map(p => [String(p.id), String(p.name || "").trim()]));
+  const now = Date.now();
+  // Primero las pedidas y las que no existen; luego las más viejas.
+  const lista = [];
+  for (const id of new Set([...pedidasIds, ...ids])) {
+    if (hechas.has("m" + id)) continue;
+    const d = await db.doc("fichas/m" + id).get();
+    const edad = d.exists ? now - (+d.data().sync || 0) : Infinity;
+    if (pedidasIds.has(id) || edad > 12 * 36e5) lista.push([id, pedidasIds.has(id) ? Infinity : edad]);
+  }
+  lista.sort((a, b) => b[1] - a[1]);
   let n = 0;
-  for (const id of ids) {
-    if (hechas.has("m" + id) || n >= 80) continue;
+  for (const [id] of lista.slice(0, 150)) {
     const c = await playerInfo(id, gwNum).catch(() => null);
     if (c?.ficha) { await db.doc("fichas/m" + id).set({ nombre: nombre[id] || "", ...c.ficha, sync: Date.now() }); n++; }
-    await sleep(300);
+    await sleep(250);
   }
   for (const d of pedidas) await d.ref.delete();
-  console.log(`Fichas del juego: ${n}`);
+  console.log(`Fichas del juego: ${n} de ${lista.length} pendientes (${ids.size} jugadores en ligas, ${pedidas.length} pedidas)`);
 }
 
 async function main() {

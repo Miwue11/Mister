@@ -5,6 +5,7 @@ import { ajax, getHtml, hasCookie, sleep, unwrap } from "./lib/mister-client.mjs
 import { initDb } from "./lib/firebase.mjs";
 import { notifyGameweekStart, notifyOperations, notifyPrizes } from "./lib/avisos.mjs";
 import { eventPoints, fetchComuniazo, fetchMinute, matchRatings, ratingPoints } from "./lib/comuniazo.mjs";
+import { playerInfo } from "./lib/player-info.mjs";
 
 const num = v => (v === null || v === undefined || v === "" || v === "-" || v === "?" || isNaN(+v) ? null : +v);
 const EVENT_KEYS = new Set(["goal", "assist", "penalty", "penalty_saved", "saved_penalty", "penalty_failed", "missed_penalty", "own_goal", "yellow", "second_yellow", "double", "red", "sub_in", "sub_out", "saves"]);
@@ -292,11 +293,25 @@ async function liveLoop(db) {
   }
 }
 
+// Fichas que alguien acaba de abrir en Cantal League y aún no existen: se hacen aquí (cada 5 min).
+async function fichasPedidas(db, gwNum) {
+  const pedidas = (await db.collection("fichasPedidas").limit(25).get()).docs;
+  let n = 0;
+  for (const d of pedidas) {
+    const c = await playerInfo(d.id, gwNum).catch(() => null);
+    if (c?.ficha) { await db.doc("fichas/m" + d.id).set({ ...c.ficha, sync: Date.now() }, { merge: true }); n++; }
+    await d.ref.delete();
+    await sleep(250);
+  }
+  if (pedidas.length) console.log(`Fichas pedidas: ${n} de ${pedidas.length}`);
+}
+
 async function main() {
   const db = initDb();
   try {
     if (!hasCookie()) throw new Error("Falta el secreto MISTER_COOKIE");
     const { numero, gameweeks, live } = await syncJornada(db);
+    await fichasPedidas(db, numero).catch(e => console.warn("Fichas pedidas:", e.message));
     await maybePremios(db, gameweeks, numero).catch(e => console.warn("Premios:", e.message));
     // Con partidos en juego, la misma ejecución sigue leyendo cada ~45 s hasta que arranque la siguiente,
     // así los puntos en directo se ven casi al momento (GitHub no deja programar menos de 5 minutos).
