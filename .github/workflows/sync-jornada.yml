@@ -3,7 +3,12 @@ name: Jornada en directo
 on:
   schedule:
     - cron: "*/5 * * * *"   # arranca cada 5 min; con partidos en juego lee cada ~45 s dentro de la ejecución
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      diag:
+        description: "Diagnóstico"
+        required: false
+        default: ""
 
 concurrency:
   group: sync-jornada
@@ -27,4 +32,5 @@ jobs:
           MISTER_COOKIE: ${{ secrets.MISTER_COOKIE }}
           MISTER_X_AUTH: ${{ secrets.MISTER_X_AUTH }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DIAG: ${{ inputs.diag }}
         run: node jornada.mjs

@@ -66,9 +66,14 @@ function ownersOf(gw, memberOf) {
   return owners;
 }
 
+let diagHecho = false;
 function buildMatches(gw, owners) {
   return (gw.games || []).map(g => {
     const block = gw.players?.[g.id] || {};
+    if (process.env.DIAG && !diagHecho) {
+      const uno = Object.values(block.all || {}).flat().find(p => p?.played);
+      if (uno) { diagHecho = true; console.log("DIAG jugador partido:", JSON.stringify(uno).slice(0, 2500)); console.log("DIAG bloque claves:", Object.keys(block).join(","), "| partido claves:", Object.keys(g).join(",")); }
+    }
     const jugadores = {};
     for (const [teamId, list] of Object.entries(block.all || {}))
       jugadores[teamId] = (list || []).map(p => ({ ...slimPlayer(p), dueno: owners[String(p.id)] || null }));
