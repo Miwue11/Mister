@@ -119,6 +119,8 @@ async function main() {
       id: String(p.id), n: String(p.name || "").trim(), eq: Number(p.id_team ?? p.team_id ?? p.idTeam ?? p.team?.id) || 0, pos: Number(p.position) || 0,
       f: /^https:\/\//.test(String(p.photoUrl || p.photo_url || p.photo || "")) ? String(p.photoUrl || p.photo_url || p.photo) : null,
       esc: /^https:\/\//.test(String(p.teamLogoUrl || "")) ? String(p.teamLogoUrl) : null,
+      r: Array.isArray(p.streak) ? p.streak.slice(-5).map(x => (x === "-" || x === null || x === "" || isNaN(+x)) ? null : +x) : [],
+      les: Array.isArray(p.injury) ? (p.injury[0]?.description || (p.injury.length ? "Lesionado" : null)) : (p.injured ? "Lesionado" : null),
       v: Math.round(+p.value || 0), vp: Math.round(+p.prev_value || 0), pts: Number(p.points) || 0, avg: Number(p.avg) || 0
     }));
     if (compact.length > 100) await db.doc("pool/actual").set({ jugadores: compact, fecha: Date.now() })
