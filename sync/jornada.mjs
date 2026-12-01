@@ -208,11 +208,56 @@ export async function syncJornada(db, { quick = false } = {}) {
   const live = (gw.games || []).filter(g => !["played", "fixture"].includes(g.status)).length;
   console.log(`Jornada ${numero} (${status.status}): ${gw.games?.length || 0} partidos, ${live} en juego, ${Object.keys(equipos).length} equipos`);
 
-  const firstTs = Math.min(...partidos.map(p => p.ts).filter(Boolean));
+  // Inicio real de la jornada: sin los partidos adelantados (o aplazados) a más de 5 días del grueso.
+  const firstTs = inicioPrincipal(partidos);
   if (Number.isFinite(firstTs)) await notifyGameweekStart(db, { numero, start: firstTs }).catch(e => console.warn("Aviso de inicio:", e.message));
 
-  if (!quick) await backfill(db, ctx, gw.gameweeks || [], numero);
+  if (!quick) {
+    await backfill(db, ctx, gw.gameweeks || [], numero);
+    await syncCalendario(db, gw.gameweeks || []).catch(e => console.warn("Calendario:", e.message));
+  }
   return { numero, gameweeks: gw.gameweeks || [], live };
+}
+
+// Primer partido del bloque principal de una jornada (los adelantados/aplazados a más de 5 días no cuentan).
+export function inicioPrincipal(partidos) {
+  const ts = partidos.map(p => p.ts).filter(t => t > 0).sort((a, b) => a - b);
+  if (!ts.length) return Infinity;
+  const med = ts[Math.floor((ts.length - 1) / 2)];
+  return Math.min(...ts.filter(t => Math.abs(t - med) <= 5 * 864e5));
+}
+
+// Calendario de LaLiga según Mister (jornada/calendario): todas las jornadas con sus partidos, fechas y
+// resultados, incluidos los adelantados y aplazados en la jornada a la que pertenecen. Cada 6 h como mucho;
+// las jornadas ya acabadas y guardadas no se vuelven a pedir.
+const CALENDARIO_CADA = 6 * 36e5;
+async function syncCalendario(db, gameweeks) {
+  if (!gameweeks.length) return;
+  const ref = db.doc("jornada/calendario");
+  const prev = (await ref.get()).data() || {};
+  if (prev.actualizado && Date.now() - prev.actualizado < CALENDARIO_CADA) return;
+  const jornadas = { ...(prev.jornadas || {}) };
+  let pedidas = 0;
+  for (const w of [...gameweeks].sort((a, b) => a.gameweek - b.gameweek)) {
+    const n = String(w.gameweek);
+    const ya = jornadas[n];
+    if (ya && w.status === "finished" && (ya.partidos || []).every(p => p.estado === "played")) continue;
+    try {
+      const g = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: w.id }));
+      jornadas[n] = {
+        gwId: String(w.id), numero: w.gameweek, estado: g.gameweekStatus?.status || w.status || null,
+        partidos: (g.games || []).map(x => ({
+          id: String(x.id), local: num(x.id_home), visitante: num(x.id_away),
+          golesLocal: num(x.goals_home), golesVisitante: num(x.goals_away),
+          estado: x.status, ts: (num(x.date?.ts) || 0) * 1000, texto: x.date?.text || ""
+        })).sort((a, b) => a.ts - b.ts)
+      };
+      pedidas++;
+    } catch (e) { console.warn(`Calendario J${n}: ${e.message}`); }
+    await sleep(300);
+  }
+  await ref.set({ jornadas, actualizado: Date.now() });
+  console.log(`Calendario: ${Object.keys(jornadas).length} jornadas (${pedidas} leídas ahora)`);
 }
 
 // Guarda poco a poco las jornadas ya jugadas que aún no están en Firestore.
