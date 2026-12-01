@@ -205,7 +205,10 @@ export async function syncJornada(db, { quick = false } = {}) {
   await db.doc("jornada/equipos").set({ gwId, numero, equipos, actualizado: now });
   if (numero) await db.doc("jornadas/" + numero).set({ gwId, numero, estado: status.status || null, partidos, ideal, equipos, actualizado: now }, { merge: true });
 
-  const live = (gw.games || []).filter(g => !["played", "fixture"].includes(g.status)).length;
+  let live = (gw.games || []).filter(g => !["played", "fixture"].includes(g.status)).length;
+  // Partidos adelantados de otra jornada que se juegan estos días: se guardan en su jornada (jornadas/{n})
+  // con los puntos de cada jugador, también en directo, para que La Liguilla los puntúe en su jornada.
+  live += await syncAdelantados(db, ctx, numero).catch(e => { console.warn("Adelantados:", e.message); return 0; });
   console.log(`Jornada ${numero} (${status.status}): ${gw.games?.length || 0} partidos, ${live} en juego, ${Object.keys(equipos).length} equipos`);
 
   // Inicio real de la jornada: sin los partidos adelantados (o aplazados) a más de 5 días del grueso.
@@ -217,6 +220,27 @@ export async function syncJornada(db, { quick = false } = {}) {
     await syncCalendario(db, gw.gameweeks || []).catch(e => console.warn("Calendario:", e.message));
   }
   return { numero, gameweeks: gw.gameweeks || [], live };
+}
+
+async function syncAdelantados(db, ctx, actual) {
+  const cal = (await db.doc("jornada/calendario").get()).data()?.jornadas || {};
+  const now = Date.now();
+  let live = 0;
+  for (const [k, c] of Object.entries(cal)) {
+    if (+k === actual || !c?.gwId) continue;
+    // Solo jornadas con algún partido empezado hace poco (o a punto) y que no sea la actual.
+    const cerca = (c.partidos || []).some(p => p.ts && p.ts <= now + 15 * 6e4 && p.ts >= now - 3 * 864e5);
+    if (!cerca) continue;
+    const gw = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: c.gwId }));
+    const partidos = buildMatches(gw, ownersOf(gw, ctx.memberOf));
+    await applyLiveRatings(partidos, {});
+    const status = gw.gameweekStatus || {};
+    await db.doc("jornadas/" + k).set({ gwId: String(c.gwId), numero: +k, estado: status.status || null, partidos, actualizado: now }, { merge: true });
+    const enJuego = partidos.filter(p => !["played", "fixture"].includes(p.estado)).length;
+    live += enJuego;
+    console.log(`Jornada ${k} (adelantados): ${partidos.filter(p => p.estado !== "fixture").length} partidos empezados, ${enJuego} en juego`);
+  }
+  return live;
 }
 
 // Primer partido del bloque principal de una jornada (los adelantados/aplazados a más de 5 días no cuentan).
