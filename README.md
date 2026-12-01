@@ -47,3 +47,11 @@ npm run dev
 ```
 
 Cada push a `main` compila y publica la web automáticamente.
+
+## Reglas de la base de datos
+
+Este proyecto de Firebase (clausulas-mister) lo comparte con La Liguilla. Las reglas de Firestore
+viven **solo** en [Miwue11/Mister-Juego](https://github.com/Miwue11/Mister-Juego) (`firestore.rules`)
+y se publican desde allí con el workflow «Seguridad» después de pasar sus pruebas. Aquí no hay copia,
+para que no se quede desfasada. Si cambias el formato de `pool/actual`, `jornada/actual`, `jornadas/{n}`
+o `fichas/`, revisa antes `docs/CONTRATO-DATOS.md` de ese repo: el juego depende de ellos.
