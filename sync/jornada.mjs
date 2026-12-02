@@ -79,9 +79,14 @@ function buildMatches(gw, owners) {
     const jugadores = {};
     for (const [teamId, list] of Object.entries(block.all || {}))
       jugadores[teamId] = (list || []).map(p => ({ ...slimPlayer(p), dueno: owners[String(p.id)] || null }));
+    // Alineaciones antes del partido: Mister da la probable y, ~1 h antes, la confirmada (preview de la jornada).
+    const prev = gw.preview?.[g.id];
+    const once = prev?.players ? Object.fromEntries(Object.entries(prev.players).map(([eq, l]) =>
+      [eq, (l || []).map(p => ({ id: String(p.id), pos: num(p.position), nombre: p.short || p.name || "" }))])) : null;
     return {
       id: String(g.id),
       local: num(g.id_home), visitante: num(g.id_away),
+      ...(once ? { once, onceConfirmado: !!prev.confirmed || Object.values(prev.players).flat().every(p => p.confirmed) } : {}),
       golesLocal: num(g.goals_home), golesVisitante: num(g.goals_away),
       estado: g.status, ts: (num(g.date?.ts) || 0) * 1000, texto: g.date?.text || "", minuto: num(g.minute),
       jugadores
