@@ -3,6 +3,7 @@
 // Solo lectura en Mister.
 import { ajax, getHtml, hasCookie, sleep, unwrap } from "./lib/mister-client.mjs";
 import { initDb } from "./lib/firebase.mjs";
+import { FieldValue } from "firebase-admin/firestore";
 import { notifyGameweekStart, notifyOperations, notifyPrizes } from "./lib/avisos.mjs";
 import { eventPoints, fetchComuniazo, fetchMinute, matchRatings, ratingPoints } from "./lib/comuniazo.mjs";
 import { playerInfo } from "./lib/player-info.mjs";
@@ -285,14 +286,22 @@ async function syncCalendario(db, gameweeks) {
 }
 
 // Guarda poco a poco las jornadas ya jugadas que aún no están en Firestore.
+// La lista de archivadas se guarda en jornada/meta: así cada pasada (cada 5 min) lee 1 documento en
+// vez de todas las jornadas (la cuota gratis de Firestore es de 50.000 lecturas al día).
 async function backfill(db, ctx, gameweeks, current) {
-  const have = new Set((await db.collection("jornadas").select("cerrada").get()).docs.filter(d => d.data().cerrada).map(d => d.id));
-  const todo = gameweeks.filter(w => w.status === "finished" && w.gameweek !== current && !have.has(String(w.gameweek)))
+  const metaRef = db.doc("jornada/meta");
+  const acabadas = gameweeks.filter(w => w.status === "finished" && w.gameweek !== current);
+  let have = new Set(((await metaRef.get()).data()?.archivadas || []).map(String));
+  if (acabadas.every(w => have.has(String(w.gameweek)))) return;
+  have = new Set((await db.collection("jornadas").select("cerrada").get()).docs.filter(d => d.data().cerrada).map(d => d.id));
+  await metaRef.set({ archivadas: [...have].map(Number).sort((a, b) => a - b) }, { merge: true });
+  const todo = acabadas.filter(w => !have.has(String(w.gameweek)))
     .sort((a, b) => b.gameweek - a.gameweek).slice(0, BACKFILL_PER_RUN);
   for (const w of todo) {
     try {
       const { status, partidos, ideal, equipos } = await readGameweek(String(w.id), ctx);
       await db.doc("jornadas/" + w.gameweek).set({ gwId: String(w.id), numero: w.gameweek, estado: status.status || "finished", partidos, ideal, equipos, cerrada: true, actualizado: Date.now() }, { merge: true });
+      await metaRef.set({ archivadas: FieldValue.arrayUnion(w.gameweek) }, { merge: true });
       console.log(`Archivada la jornada ${w.gameweek}`);
     } catch (e) { console.warn(`Jornada ${w.gameweek}: ${e.message}`); }
   }
