@@ -7,6 +7,7 @@ import { syncLeagueTable, syncPremios } from "./jornada.mjs";
 import { playerInfo } from "./lib/player-info.mjs";
 import { notify } from "./lib/avisos.mjs";
 
+import { emparejarValores, fetchValoresFF } from "./lib/ff-valores.mjs";
 const COMMUNITY = (process.env.MISTER_COMMUNITY_ID || "").trim();
 const MEMBERS = ["Miguel", "Agustin", "Jaime", "Carlos", "David"];
 const norm = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -156,7 +157,7 @@ async function main() {
       les: Array.isArray(p.injury) ? (p.injury[0]?.description || (p.injury.length ? "Lesionado" : null)) : (p.injured ? "Lesionado" : null),
       v: Math.round(+p.value || 0), vp: Math.round(+p.prev_value || 0), pts: Number(p.points) || 0, avg: Number(p.avg) || 0
     }));
-    if (compact.length > 100) await db.doc("pool/actual").set({ jugadores: compact, fecha: Date.now() })
+    if (compact.length > 100) await db.doc("pool/actual").set({ jugadores: compact, fecha: Date.now(), fuente: "mister" })
       .catch(e => console.warn("Pool no guardado:", e.message));
 
     if (process.env.DIAG) {
@@ -273,8 +274,31 @@ async function main() {
   } catch (e) {
     console.error("ERROR:", e.message);
     await estado.set({ ok: false, fecha: Date.now(), error: String(e.message).slice(0, 300) }, { merge: true });
+    // Sin Mister, los valores del juego se toman de FutbolFantasy para que no se congelen.
+    await respaldoValores(db).catch(err => console.warn("Respaldo de valores no disponible:", err.message));
     process.exitCode = 1;
   }
+}
+
+// Respaldo: actualiza v/vp de pool/actual con los valores de Mister que publica FutbolFantasy.
+// Marca el pool con fuente «futbolfantasy» para que el juego lo avise.
+async function respaldoValores(db) {
+  const ref = db.doc("pool/actual");
+  const pool = (await ref.get()).data();
+  if (!pool?.jugadores?.length) return;
+  const ff = await fetchValoresFF();
+  if (ff.length < 200) throw new Error(`solo ${ff.length} jugadores en FutbolFantasy`);
+  const equipos = (await db.doc("jornada/laliga").get()).data()?.equipos || {};
+  const parejas = emparejarValores(pool.jugadores, ff, eq => equipos[eq]?.nombre || "");
+  let cambios = 0;
+  const jugadores = pool.jugadores.map(p => {
+    const f = parejas.get(p.id);
+    if (!f || (f.valor === p.v && f.valorAnt === p.vp)) return p;
+    cambios++;
+    return { ...p, v: f.valor, vp: f.valorAnt };
+  });
+  console.log(`Respaldo de valores (FutbolFantasy): ${ff.length} leídos, ${parejas.size} de ${pool.jugadores.length} emparejados, ${cambios} cambios`);
+  if (cambios || pool.fuente !== "futbolfantasy") await ref.set({ jugadores, fecha: Date.now(), fuente: "futbolfantasy" });
 }
 
 main();
