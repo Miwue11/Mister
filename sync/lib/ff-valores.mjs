@@ -43,7 +43,11 @@ export function emparejarValores(pool, ff, nombreEquipo) {
     const eq = nombreEquipo(p.eq);
     const cand = ff.filter(f => (!p.pos || !f.pos || f.pos === p.pos) && (!eq || mismoEquipo(eq, f.equipo)))
       .filter(f => { const tf = tokens(f.nombre); return tp.every(w => tf.includes(w)) || (tf.length && tf.every(w => tp.includes(w))); });
-    if (cand.length === 1) parejas.set(p.id, cand[0]);
+    if (cand.length === 1) { parejas.set(p.id, cand[0]); continue; }
+    // Segunda oportunidad: el apellido (último trozo) dentro del nombre de FutbolFantasy, único en su equipo y puesto.
+    const ap = tp[tp.length - 1];
+    const porApellido = ff.filter(f => (!p.pos || f.pos === p.pos) && (!eq || mismoEquipo(eq, f.equipo)) && tokens(f.nombre).includes(ap));
+    if (!cand.length && porApellido.length === 1) parejas.set(p.id, porApellido[0]);
   }
   return parejas;
 }
