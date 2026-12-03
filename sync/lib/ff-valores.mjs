@@ -24,7 +24,8 @@ export async function fetchValoresFF() {
     out.push({
       ffId: at("id"), nombre: decode(at("nombre")), pos: POS[norm(at("posicion"))] || 0,
       equipo: decode((t.match(/<div class="player-equipo">[\s\S]*?alt="([^"]+)"/) || [])[1]),
-      valor, valorAnt: Number.isFinite(valorAnt) && valorAnt > 0 ? valorAnt : valor
+      valor, valorAnt: Number.isFinite(valorAnt) && valorAnt > 0 ? valorAnt : valor,
+      historia: [2, 3, 7].map(d => +at("valor" + d) || 0)
     });
   }
   return out;
