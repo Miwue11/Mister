@@ -216,6 +216,7 @@ export async function syncJornada(db, { quick = false } = {}) {
   // con los puntos de cada jugador, también en directo, para que La Liguilla los puntúe en su jornada.
   live += await syncAdelantados(db, ctx, numero).catch(e => { console.warn("Adelantados:", e.message); return 0; });
   console.log(`Jornada ${numero} (${status.status}): ${gw.games?.length || 0} partidos, ${live} en juego, ${Object.keys(equipos).length} equipos`);
+  if (process.env.DIAG) console.log("DIAG claves jornada:", Object.keys(gw).join(","), "| preview:", gw.preview ? Object.keys(gw.preview).length + " partidos " + JSON.stringify(Object.values(gw.preview)[0] || {}).slice(0, 600) : "no");
 
   // Inicio real de la jornada: sin los partidos adelantados (o aplazados) a más de 5 días del grueso.
   const firstTs = inicioPrincipal(partidos);
