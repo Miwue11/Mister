@@ -280,12 +280,17 @@ async function main() {
   }
 }
 
-// Respaldo: actualiza v/vp de pool/actual con los valores de Mister que publica FutbolFantasy.
-// Marca el pool con fuente «futbolfantasy» para que el juego lo avise.
+// Respaldo: si no se puede leer Mister, los valores de pool/actual siguen moviéndose con FutbolFantasy.
+// Sus cifras de Mister no son idénticas a las de la API (difieren un poco), así que no se copian: a cada valor
+// se le aplica la subida o bajada del día que marca FutbolFantasy (hoy / ayer). Una vez al día, tras su
+// actualización de madrugada. Cuando vuelve Mister, sus valores sustituyen a estos.
 async function respaldoValores(db) {
   const ref = db.doc("pool/actual");
   const pool = (await ref.get()).data();
   if (!pool?.jugadores?.length) return;
+  const dia = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+  const hora = +new Date().toLocaleString("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hour12: false });
+  if (pool.respaldoDia === dia || hora < 7) { console.log("Respaldo de valores: ya aplicado hoy o aún no ha actualizado FutbolFantasy"); return; }
   const ff = await fetchValoresFF();
   if (ff.length < 200) throw new Error(`solo ${ff.length} jugadores en FutbolFantasy`);
   const equipos = (await db.doc("jornada/laliga").get()).data()?.equipos || {};
@@ -293,12 +298,12 @@ async function respaldoValores(db) {
   let cambios = 0;
   const jugadores = pool.jugadores.map(p => {
     const f = parejas.get(p.id);
-    if (!f || (f.valor === p.v && f.valorAnt === p.vp)) return p;
+    if (!f || !f.valorAnt || f.valor === f.valorAnt) return { ...p, vp: p.v };
     cambios++;
-    return { ...p, v: f.valor, vp: f.valorAnt };
+    return { ...p, vp: p.v, v: Math.max(100000, Math.round((p.v * f.valor) / f.valorAnt / 1000) * 1000) };
   });
-  console.log(`Respaldo de valores (FutbolFantasy): ${ff.length} leídos, ${parejas.size} de ${pool.jugadores.length} emparejados, ${cambios} cambios`);
-  if (cambios || pool.fuente !== "futbolfantasy") await ref.set({ jugadores, fecha: Date.now(), fuente: "futbolfantasy" });
+  console.log(`Respaldo de valores (FutbolFantasy): ${ff.length} leídos, ${parejas.size} de ${pool.jugadores.length} emparejados, ${cambios} con subida o bajada`);
+  await ref.set({ jugadores, fecha: Date.now(), fuente: "futbolfantasy", respaldoDia: dia });
 }
 
 main();
