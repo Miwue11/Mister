@@ -180,6 +180,7 @@ async function applyLiveRatings(partidos, equipos) {
     match.fuenteDirecto = "sofascore";
     match.minutoTexto = await fetchMinute(found.box.url).catch(() => null);
     console.log(`Comuniazo: ${n} notas en directo para el partido ${match.id}`);
+    if (process.env.DIAG) console.log("DIAG directo:", players.slice(0, 8).map(p => `${p.nombre} nota=${p.nota} pts=${p.pts} mister=${p.ptsMister} jugado=${p.jugado} vivo=${p.vivo} ev=${(p.eventos || []).length}`).join(" | "), "| box:", found.box.local, "-", found.box.visitante, found.box.jugadores.slice(0, 4).map(j => `${j.nombre}:${j.nota}`).join(","));
   }
   // El once de cada uno y sus totales siguen a esos puntos en directo.
   for (const e of Object.values(equipos)) {
