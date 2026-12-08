@@ -5,6 +5,18 @@ const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 let xAuth = (process.env.MISTER_X_AUTH || "").trim();
 
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// Mister a veces responde un error de servidor (502/503/504) o corta la conexión durante unos segundos:
+// se repite la petición hasta 3 veces, esperando 3 s y 6 s, antes de dar el fallo por bueno.
+export async function pedir(url, opciones, intentos = 3) {
+  for (let i = 1; ; i++) {
+    let r = null, fallo = null;
+    try { r = await fetch(url, opciones); } catch (e) { fallo = e; }
+    if (r && r.status < 500) return r;
+    if (i >= intentos) { if (r) return r; throw fallo; }
+    await sleep(3000 * i);
+  }
+}
 export const hasCookie = () => !!COOKIE;
 
 function headers(extra = {}) {
@@ -14,7 +26,7 @@ function headers(extra = {}) {
 }
 
 export async function getHtml(path) {
-  const r = await fetch(BASE + path, { headers: headers({ Accept: "text/html,*/*" }), redirect: "manual" });
+  const r = await pedir(BASE + path, { headers: headers({ Accept: "text/html,*/*" }), redirect: "manual" });
   if (r.status >= 300 && r.status < 400) throw new Error(`SESION: ${path} redirige a ${r.headers.get("location") || "?"} (la sesión ha caducado)`);
   if (!r.ok) throw new Error(`${path} → HTTP ${r.status}`);
   const html = await r.text();
@@ -26,7 +38,7 @@ export async function getHtml(path) {
 export async function ajax(path, data = {}) {
   const body = new URLSearchParams(Object.entries(data).map(([k, v]) => [k, String(v)]));
   for (let i = 0; i < 2; i++) {
-    const r = await fetch(BASE + path, {
+    const r = await pedir(BASE + path, {
       method: "POST", body,
       headers: headers({ Accept: "*/*", "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" })
     });
