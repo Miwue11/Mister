@@ -9,6 +9,9 @@ on:
       jugador:
         description: "id de jugador de Mister"
         required: true
+      gw:
+        description: "id de la jornada de Mister (gwId)"
+        required: false
 
 jobs:
   diag:
@@ -28,5 +31,6 @@ jobs:
           MISTER_COOKIE: ${{ secrets.MISTER_COOKIE }}
           MISTER_X_AUTH: ${{ secrets.MISTER_X_AUTH }}
           PARTIDO: ${{ inputs.partido }}
+          GW: ${{ inputs.gw }}
           JUGADOR: ${{ inputs.jugador }}
         run: node diag-fuentes.mjs "$PARTIDO" "$JUGADOR"
