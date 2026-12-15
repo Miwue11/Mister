@@ -225,6 +225,7 @@ export async function syncJornada(db, { quick = false } = {}) {
 
   if (!quick) {
     await backfill(db, ctx, gw.gameweeks || [], numero);
+    await syncNotasCerradas(db, gw.gameweeks || [], numero);
     await syncCalendario(db, gw.gameweeks || []).catch(e => console.warn("Calendario:", e.message));
   }
   return { numero, gameweeks: gw.gameweeks || [], live };
@@ -290,6 +291,30 @@ async function syncCalendario(db, gameweeks) {
   }
   await ref.set({ jornadas, actualizado: Date.now() });
   console.log(`Calendario: ${Object.keys(jornadas).length} jornadas (${pedidas} leídas ahora)`);
+}
+
+// ¿Han puntuado ya las cuatro fuentes (AS, Marca, MD, SofaScore) en este partido? Mister lo avisa con una fecha por fuente.
+const fuentesCerradas = g => !!(g.as_graded_date && g.marca_graded_date && g.mundodeportivo_graded_date && g.sofascore_graded_date);
+
+// Anota en jornadas/{n}.cerradas qué partidos tienen ya todas sus fuentes puntuadas (el juego lo usa para dar sus notas por
+// completas sin esperar a que FutbolFantasy rellene a los cronistas). Mira las 2 jornadas más recientes sin terminar de anotar;
+// la lista de las ya completas se guarda en jornada/meta.notasCerradas.
+async function syncNotasCerradas(db, gameweeks, current) {
+  const metaRef = db.doc("jornada/meta");
+  const hechas = new Set(((await metaRef.get()).data()?.notasCerradas || []).map(Number));
+  const pendientes = gameweeks.filter(w => (w.status === "finished" || w.gameweek === current) && !hechas.has(w.gameweek))
+    .sort((a, b) => b.gameweek - a.gameweek).slice(0, 2);
+  for (const w of pendientes) {
+    try {
+      const g = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: String(w.id) }));
+      const juegos = g.games || [];
+      const cerradas = Object.fromEntries(juegos.filter(fuentesCerradas).map(x => [String(x.id), true]));
+      if (Object.keys(cerradas).length) await db.doc("jornadas/" + w.gameweek).set({ cerradas }, { merge: true });
+      if (juegos.length && Object.keys(cerradas).length === juegos.length) await metaRef.set({ notasCerradas: FieldValue.arrayUnion(w.gameweek) }, { merge: true });
+      console.log(`Notas cerradas J${w.gameweek}: ${Object.keys(cerradas).length}/${juegos.length} partidos`);
+    } catch (e) { console.warn(`Notas cerradas J${w.gameweek}: ${e.message}`); }
+    await sleep(300);
+  }
 }
 
 // Guarda poco a poco las jornadas ya jugadas que aún no están en Firestore.
