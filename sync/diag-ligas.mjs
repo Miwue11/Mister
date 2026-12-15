@@ -7,7 +7,7 @@ const PRUEBA = { "2568368": "AS", "2568370": "Marca", "2568371": "MD", "2568372"
 const GW = "4057", PARTIDO = "39709", JUGADOR = "340";
 try {
   for (const [id, nombre] of Object.entries(PRUEBA)) {
-    await getHtml(`/action/change?id_community=${id}`);
+    await getHtml(`/action/change?id_community=${id}`).catch(() => {});   // responde con una redirección normal
     const gw = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: GW }));
     const todos = Object.values(gw.players?.[PARTIDO]?.all || {}).flat();
     const isco = todos.find(p => String(p.id) === JUGADOR);
@@ -15,7 +15,7 @@ try {
     await sleep(400);
   }
 } finally {
-  await getHtml(`/action/change?id_community=${PRINCIPAL}`).catch(e => console.log("NO SE PUDO VOLVER A LA PRINCIPAL:", e.message));
+  await getHtml(`/action/change?id_community=${PRINCIPAL}`).catch(() => {});
   const html = await getHtml("/feed");
-  console.log("liga activa al acabar:", (html.match(/id="c-(\d+)"><a class="btn active"/) || [])[1]);
+  console.log("liga activa al acabar:", [...html.matchAll(/<li id="c-(\d+)"><a class="btn active/g)].map(m => m[1]).join(",") || "ninguna");
 }
