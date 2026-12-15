@@ -1,12 +1,21 @@
-// Diagnóstico de solo lectura: ¿qué ligas de Mister ve esta sesión y cuál es la activa? Sin cookies ni tokens ni nombres.
-import { getHtml } from "./lib/mister-client.mjs";
+// Diagnóstico de solo lectura: puntos de J16 de un jugador y sistema de puntuación en cada liga de prueba de Mister.
+// Cambia de liga con la misma sesión y SIEMPRE vuelve a la liga principal al acabar. Sin cookies ni tokens.
+import { ajax, getHtml, sleep, unwrap } from "./lib/mister-client.mjs";
 
-const html = await getHtml("/feed");
-for (const m of html.matchAll(/id_community=(\d+)/g)) {
-  const antes = html.slice(Math.max(0, m.index - 260), m.index).replace(/>[^<]{0,200}</g, "><").replace(/\s+/g, " ");
-  console.log(`liga ${m[1]} · contexto (solo etiquetas): ${antes.slice(-170)}`);
-}
-for (const k of ["id_community", "idCommunity", "currentCommunity", "community_id", "communityId", "active"]) {
-  const r = [...html.matchAll(new RegExp(`["']?${k}["']?\\s*[:=]\\s*["']?(\\d+)`, "g"))].map(m => m[1]);
-  if (r.length) console.log(`${k}: ${[...new Set(r)].join(",")}`);
+const PRINCIPAL = "2533359";
+const PRUEBA = { "2568368": "AS", "2568370": "Marca", "2568371": "MD", "2568372": "SofaScore" };
+const GW = "4057", PARTIDO = "39709", JUGADOR = "340";
+try {
+  for (const [id, nombre] of Object.entries(PRUEBA)) {
+    await getHtml(`/action/change?id_community=${id}`);
+    const gw = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: GW }));
+    const todos = Object.values(gw.players?.[PARTIDO]?.all || {}).flat();
+    const isco = todos.find(p => String(p.id) === JUGADOR);
+    console.log(`${nombre} (${id}): sistema ${JSON.stringify([...new Set(todos.map(p => p.scoring_system_id))])} · ${todos.length} jugadores · Isco J16 = ${isco?.points} · con puntos ${todos.filter(p => p.points != null).length}`);
+    await sleep(400);
+  }
+} finally {
+  await getHtml(`/action/change?id_community=${PRINCIPAL}`).catch(e => console.log("NO SE PUDO VOLVER A LA PRINCIPAL:", e.message));
+  const html = await getHtml("/feed");
+  console.log("liga activa al acabar:", (html.match(/id="c-(\d+)"><a class="btn active"/) || [])[1]);
 }
