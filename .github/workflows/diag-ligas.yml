@@ -1,0 +1,22 @@
+name: Diagnóstico de ligas
+
+# Solo lectura: qué ligas ve la sesión de Mister.
+on:
+  push:
+    branches: [claude/diag-ligas]
+    paths: [sync/diag-ligas.mjs]
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Leer (solo lectura)
+        working-directory: sync
+        env:
+          MISTER_COOKIE: ${{ secrets.MISTER_COOKIE }}
+        run: node diag-ligas.mjs
