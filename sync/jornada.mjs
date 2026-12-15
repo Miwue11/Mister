@@ -158,11 +158,12 @@ async function readGameweek(gwId, ctx) {
 
 // Partidos en juego: nota de SofaScore (vía Comuniazo, cada ~60 s) → puntos con la tabla de Mister + goles y tarjetas.
 // Al acabar el partido mandan los puntos oficiales de Mister. Si Comuniazo falla, se quedan los de Mister.
+// Devuelve { idJugador: nota decimal } de lo leído ahora (para guardarla: al acabar Mister solo deja los puntos).
 async function applyLiveRatings(partidos, equipos) {
   const live = partidos.filter(p => !["played", "fixture"].includes(p.estado));
-  if (!live.length) return;
+  if (!live.length) return {};
   let boxes;
-  try { boxes = await fetchComuniazo(); } catch (e) { console.warn("Comuniazo:", e.message); return; }
+  try { boxes = await fetchComuniazo(); } catch (e) { console.warn("Comuniazo:", e.message); return {}; }
   const override = {};
   for (const match of live) {
     const players = Object.values(match.jugadores || {}).flat();
@@ -194,15 +195,24 @@ async function applyLiveRatings(partidos, equipos) {
     for (const p of e.banquillo || []) if (override[p.id]) Object.assign(p, { pts: override[p.id].pts, nota: override[p.id].nota, vivo: true });
     if (delta) { e.puntos = (e.puntos || 0) + delta; if (e.total != null) e.total += delta; }
   }
+  return Object.fromEntries(Object.entries(override).map(([id, o]) => [id, o.nota]));
+}
+
+// Guarda en notasSofa/j{n} la última nota decimal de SofaScore de cada jugador vista en directo: es la que usará la
+// puntuación propia del juego (FutbolFantasy solo la da ya convertida en puntos y Mister no la conserva al acabar).
+async function guardarNotasSofa(db, numero, notas) {
+  if (!numero || !Object.keys(notas).length) return;
+  await db.doc("notasSofa/j" + numero).set({ jugadores: notas, actualizado: Date.now() }, { merge: true });
 }
 
 export async function syncJornada(db, { quick = false } = {}) {
   const ctx = await leagueContext(db);
   const gwId = await currentGameweekId();
   const { gw, status, partidos, ideal, equipos } = await readGameweek(gwId, ctx);
-  await applyLiveRatings(partidos, equipos);
+  const notasSofa = await applyLiveRatings(partidos, equipos);
   const now = Date.now();
   const numero = status.gameweek ?? null;
+  await guardarNotasSofa(db, numero, notasSofa).catch(e => console.warn("Notas SofaScore:", e.message));
 
   await db.doc("jornada/actual").set({
     gwId, numero, estado: status.status || null, enDirecto: !!status.isLive,
@@ -242,7 +252,7 @@ async function syncAdelantados(db, ctx, actual) {
     if (!cerca) continue;
     const gw = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: c.gwId }));
     const partidos = buildMatches(gw, ownersOf(gw, ctx.memberOf));
-    await applyLiveRatings(partidos, {});
+    await guardarNotasSofa(db, +k, await applyLiveRatings(partidos, {})).catch(e => console.warn("Notas SofaScore:", e.message));
     const status = gw.gameweekStatus || {};
     await db.doc("jornadas/" + k).set({ gwId: String(c.gwId), numero: +k, estado: status.status || null, partidos, actualizado: now }, { merge: true });
     const enJuego = partidos.filter(p => !["played", "fixture"].includes(p.estado)).length;
