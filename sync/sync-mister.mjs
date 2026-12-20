@@ -45,6 +45,15 @@ async function playerPool() {
   return all;
 }
 
+// Estado médico del jugador. Mister lo da en `status` («injury» lesionado, «doubt» duda; los demás valores son
+// sanciones o ausencias que no se cuentan aquí). Si trae el detalle de la lesión (`injury`), se usa como texto.
+function estadoMedico(p) {
+  const texto = Array.isArray(p.injury) ? p.injury[0]?.description : null;
+  if (p.status === "injury" || (Array.isArray(p.injury) && p.injury.length) || p.injured) return texto || "Lesionado";
+  if (p.status === "doubt") return texto || "Duda";
+  return null;
+}
+
 // Virtual = max(suelo de Mister, suelo virtual) × multiplicador virtual (misma regla que src/lib/clauses.js).
 const virtualFrom = (suelo, sueloVirtual, mult) => Math.round(Math.max(+suelo || 0, +sueloVirtual || 0) * mult);
 
@@ -154,7 +163,7 @@ async function main() {
       f: /^https:\/\//.test(String(p.photoUrl || p.photo_url || p.photo || "")) ? String(p.photoUrl || p.photo_url || p.photo) : null,
       esc: /^https:\/\//.test(String(p.teamLogoUrl || "")) ? String(p.teamLogoUrl) : null,
       r: Array.isArray(p.streak) ? p.streak.slice(-5).map(x => (x === "-" || x === null || x === "" || isNaN(+x)) ? null : +x) : [],
-      les: Array.isArray(p.injury) ? (p.injury[0]?.description || (p.injury.length ? "Lesionado" : null)) : (p.injured ? "Lesionado" : null),
+      les: estadoMedico(p),
       v: Math.round(+p.value || 0), vp: Math.round(+p.prev_value || 0), pts: Number(p.points) || 0, avg: Number(p.avg) || 0
     }));
     if (compact.length > 100) await db.doc("pool/actual").set({ jugadores: compact, fecha: Date.now(), fuente: "mister" })
