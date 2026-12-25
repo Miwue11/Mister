@@ -1,22 +1,7 @@
-// Ficha completa de un jugador en Mister (/ajax/sw/players con id): cláusula, dueño e historial.
-// Una sola petición por jugador da lo mismo que player-community-info y además la ficha.
+// Ficha de un jugador en Mister (/ajax/sw/players con id): historial de puntos, valor y datos personales.
 import { ajax, unwrap } from "./mister-client.mjs";
 
-const pos = x => (Number.isFinite(+x) && +x > 0 ? +x : null);
 const n = x => (x === null || x === undefined || x === "" || isNaN(+x) ? null : +x);
-
-function clauseFrom(d) {
-  const c = d?.clause || {};
-  return {
-    clause: pos(c.value) ? Math.round(+c.value) : null,
-    owner: d?.owner?.id != null ? String(d.owner.id) : null,
-    suelo: pos(c.floor),
-    mult: pos(c.multiplier),
-    saltos: Number.isFinite(+c.default) ? +c.default : null,
-    cedido: d?.transfer?.origin === "loan",
-    origen: d?.transfer?.origin || null
-  };
-}
 
 let diagHecho = false;
 function fichaFrom(r, currentGw) {
@@ -49,13 +34,6 @@ function fichaFrom(r, currentGw) {
 }
 
 export async function playerInfo(id, currentGw) {
-  try {
-    const r = unwrap(await ajax("/ajax/sw/players", { post: "players", id }));
-    if (r?.player?.clause) return { ...clauseFrom(r.player), ficha: fichaFrom(r, currentGw) };
-  } catch (e) {
-    console.warn(`ficha ${id}: ${e.message}`);
-  }
-  // Plan B: la ficha de comunidad de siempre (solo cláusula).
-  const d = unwrap(await ajax("/ajax/player-community-info", { id_player: id }));
-  return { ...clauseFrom(d), ficha: null };
+  const r = unwrap(await ajax("/ajax/sw/players", { post: "players", id }));
+  return { ficha: r?.player ? fichaFrom(r, currentGw) : null };
 }
