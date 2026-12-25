@@ -1,10 +1,9 @@
-// Jornada de Mister: partidos en directo, puntos por jugador, alineación de cada mánager,
-// once ideal, premios y archivo de jornadas pasadas. Se ejecuta cada 5 minutos (sync-jornada.yml).
+// Jornada de Mister para La Liguilla: partidos en directo, puntos por jugador, calendario, premios
+// y archivo de jornadas pasadas. Se ejecuta cada 5 minutos (sync-jornada.yml).
 // Solo lectura en Mister.
 import { ajax, getHtml, hasCookie, sleep, unwrap } from "./lib/mister-client.mjs";
 import { initDb } from "./lib/firebase.mjs";
 import { FieldValue } from "firebase-admin/firestore";
-import { notifyGameweekStart, notifyOperations, notifyPrizes } from "./lib/avisos.mjs";
 import { eventPoints, fetchComuniazo, fetchMinute, matchRatings, ratingPoints } from "./lib/comuniazo.mjs";
 import { playerInfo } from "./lib/player-info.mjs";
 import { asegurarPrincipal } from "./lib/fuentes.mjs";
@@ -51,27 +50,8 @@ async function currentGameweekId() {
   return id;
 }
 
-async function leagueContext(db) {
-  const [estadoSnap, mapaSnap] = await Promise.all([db.doc("mister/estado").get(), db.doc("mister/mapa").get()]);
-  const estado = estadoSnap.exists ? estadoSnap.data() : {};
-  const mapa = mapaSnap.exists ? mapaSnap.data().mapa || {} : {};
-  const byName = {};
-  for (const m of estado.managers || []) if (mapa[m.id]) byName[m.name] = mapa[m.id];
-  return { estado, mapa, memberOf: name => byName[name] || null };
-}
-
-// Dueño (miembro de la app) de cada jugador alineado en la jornada.
-function ownersOf(gw, memberOf) {
-  const owners = {};
-  for (const block of Object.values(gw.players || {}))
-    for (const team of Object.values(block?.league || {}))
-      for (const [manager, list] of Object.entries(team || {}))
-        for (const p of list || []) { const m = memberOf(manager); if (m) owners[String(p.id)] = m; }
-  return owners;
-}
-
 let diagHecho = false;
-function buildMatches(gw, owners) {
+function buildMatches(gw) {
   return (gw.games || []).map(g => {
     const block = gw.players?.[g.id] || {};
     if (process.env.DIAG && !diagHecho) {
@@ -80,7 +60,7 @@ function buildMatches(gw, owners) {
     }
     const jugadores = {};
     for (const [teamId, list] of Object.entries(block.all || {}))
-      jugadores[teamId] = (list || []).map(p => ({ ...slimPlayer(p), dueno: owners[String(p.id)] || null }));
+      jugadores[teamId] = (list || []).map(slimPlayer);
     // Alineaciones antes del partido: Mister da la probable y, ~1 h antes, la confirmada (preview de la jornada).
     const prev = gw.preview?.[g.id];
     const once = prev?.players ? Object.fromEntries(Object.entries(prev.players).map(([eq, l]) =>
@@ -96,72 +76,16 @@ function buildMatches(gw, owners) {
   }).sort((a, b) => a.ts - b.ts);
 }
 
-// Once ideal de la jornada según Mister (best_lineup), con el dueño si es de la liga.
-function buildIdeal(gw, owners) {
-  const sel = gw.best_lineup?.selection;
-  if (!sel?.cards?.length) return null;
-  return {
-    formacion: sel.formation || null, puntos: num(sel.score), valor: num(sel.marketValue),
-    jugadores: sel.cards.map(c => ({
-      id: String(c.cardId), nombre: c.cardName || "", pos: num(c.position), pts: num(c.score),
-      equipo: num(c.teamId), valor: num(c.marketValue), dueno: owners[String(c.cardId)] || null
-    }))
-  };
-}
-
-function flattenLineup(lineup, ideal) {
-  const rows = [];
-  for (const [pos, slots] of Object.entries(lineup?.positions || {})) {
-    if (pos === "count" || !slots || typeof slots !== "object") continue;
-    for (const p of Object.values(slots)) if (p && p.id)
-      rows.push({ ...slimPlayer(p), pos: num(p.position) ?? num(pos), foto: p.photoUrl || null, escudo: p.teamLogoUrl || null, ideal: ideal.has(String(p.id)) });
-  }
-  return rows;
-}
-
-async function readManager(managerId, gwId, ideal) {
-  const u = unwrap(await ajax("/ajax/sw/users", { post: "users", id: managerId, gameweek: gwId }));
-  const numberOf = Object.fromEntries((u.gameWeeks || []).map(w => [String(w.id), w.number]));
-  const historial = Object.values(u.userGameWeeks || {})
-    .filter(w => w && w.id_gameweek)
-    .map(w => ({ n: numberOf[String(w.id_gameweek)] ?? null, pts: num(w.points) ?? 0 }))
-    .filter(w => w.n != null)
-    .sort((a, b) => a.n - b.n);
-  const thisGw = u.userGameWeeks?.[gwId] || {};
-  return {
-    puntos: num(thisGw.points) ?? 0,
-    formacion: thisGw.formation || null,
-    total: num(u.season?.points) ?? null,
-    media: num(u.season?.avg) ?? null,
-    alineacion: flattenLineup(u.lineup, ideal),
-    banquillo: (u.bench || []).map(p => ({ ...slimPlayer(p), foto: p.photoUrl || null, escudo: p.teamLogoUrl || null })),
-    historial
-  };
-}
-
-// Lee una jornada completa (partidos, once ideal y equipos de la liga).
-async function readGameweek(gwId, ctx) {
+// Lee una jornada completa (partidos con los puntos de cada jugador).
+async function readGameweek(gwId) {
   const gw = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: gwId }));
-  const status = gw.gameweekStatus || {};
-  const owners = ownersOf(gw, ctx.memberOf);
-  const ideal = buildIdeal(gw, owners);
-  const idealIds = new Set((ideal?.jugadores || []).map(p => p.id));
-  const equipos = {};
-  for (const m of ctx.estado.managers || []) {
-    const member = ctx.mapa[m.id];
-    if (!member) continue;
-    try { equipos[member] = { manager: m.name, ...(await readManager(m.id, gwId, idealIds)) }; }
-    catch (e) { console.warn(`Alineación de ${m.name}: ${e.message}`); }
-    await sleep(300);
-  }
-  for (const e of Object.values(equipos)) e.enIdeal = (e.alineacion || []).filter(p => p.ideal).length;
-  return { gw, status, partidos: buildMatches(gw, owners), ideal, equipos };
+  return { gw, status: gw.gameweekStatus || {}, partidos: buildMatches(gw) };
 }
 
 // Partidos en juego: nota de SofaScore (vía Comuniazo, cada ~60 s) → puntos con la tabla de Mister + goles y tarjetas.
 // Al acabar el partido mandan los puntos oficiales de Mister. Si Comuniazo falla, se quedan los de Mister.
 // Devuelve { idJugador: nota decimal } de lo leído ahora (para guardarla: al acabar Mister solo deja los puntos).
-async function applyLiveRatings(partidos, equipos) {
+async function applyLiveRatings(partidos) {
   const live = partidos.filter(p => !["played", "fixture"].includes(p.estado));
   if (!live.length) return {};
   let boxes;
@@ -185,18 +109,6 @@ async function applyLiveRatings(partidos, equipos) {
     console.log(`Comuniazo: ${n} notas en directo para el partido ${match.id}`);
     if (process.env.DIAG) console.log("DIAG directo:", players.slice(0, 8).map(p => `${p.nombre} nota=${p.nota} pts=${p.pts} mister=${p.ptsMister} jugado=${p.jugado} vivo=${p.vivo} ev=${(p.eventos || []).length}`).join(" | "), "| box:", found.box.local, "-", found.box.visitante, found.box.jugadores.slice(0, 4).map(j => `${j.nombre}:${j.nota}`).join(","));
   }
-  // El once de cada uno y sus totales siguen a esos puntos en directo.
-  for (const e of Object.values(equipos)) {
-    let delta = 0;
-    for (const p of e.alineacion || []) {
-      const o = override[p.id];
-      if (!o) continue;
-      delta += o.pts - (p.pts || 0);
-      Object.assign(p, { ptsMister: p.pts, pts: o.pts, nota: o.nota, vivo: true, fuente: "sofascore" });
-    }
-    for (const p of e.banquillo || []) if (override[p.id]) Object.assign(p, { pts: override[p.id].pts, nota: override[p.id].nota, vivo: true });
-    if (delta) { e.puntos = (e.puntos || 0) + delta; if (e.total != null) e.total += delta; }
-  }
   return Object.fromEntries(Object.entries(override).map(([id, o]) => [id, o.nota]));
 }
 
@@ -208,10 +120,9 @@ async function guardarNotasSofa(db, numero, notas) {
 }
 
 export async function syncJornada(db, { quick = false } = {}) {
-  const ctx = await leagueContext(db);
   const gwId = await currentGameweekId();
-  const { gw, status, partidos, ideal, equipos } = await readGameweek(gwId, ctx);
-  const notasSofa = await applyLiveRatings(partidos, equipos);
+  const { gw, status, partidos } = await readGameweek(gwId);
+  const notasSofa = await applyLiveRatings(partidos);
   const now = Date.now();
   const numero = status.gameweek ?? null;
   await guardarNotasSofa(db, numero, notasSofa).catch(e => console.warn("Notas SofaScore:", e.message));
@@ -219,31 +130,26 @@ export async function syncJornada(db, { quick = false } = {}) {
   await db.doc("jornada/actual").set({
     gwId, numero, estado: status.status || null, enDirecto: !!status.isLive,
     inicio: status.firstMatchDate || null, fin: status.lastMatchDate || null,
-    partidos, ideal, actualizado: now
+    partidos, actualizado: now
   });
-  await db.doc("jornada/equipos").set({ gwId, numero, equipos, actualizado: now });
-  if (numero) await db.doc("jornadas/" + numero).set({ gwId, numero, estado: status.status || null, partidos, ideal, equipos, actualizado: now }, { merge: true });
+  if (numero) await db.doc("jornadas/" + numero).set({ gwId, numero, estado: status.status || null, partidos, actualizado: now }, { merge: true });
 
   let live = (gw.games || []).filter(g => !["played", "fixture"].includes(g.status)).length;
   // Partidos adelantados de otra jornada que se juegan estos días: se guardan en su jornada (jornadas/{n})
   // con los puntos de cada jugador, también en directo, para que La Liguilla los puntúe en su jornada.
-  live += await syncAdelantados(db, ctx, numero).catch(e => { console.warn("Adelantados:", e.message); return 0; });
-  console.log(`Jornada ${numero} (${status.status}): ${gw.games?.length || 0} partidos, ${live} en juego, ${Object.keys(equipos).length} equipos`);
+  live += await syncAdelantados(db, numero).catch(e => { console.warn("Adelantados:", e.message); return 0; });
+  console.log(`Jornada ${numero} (${status.status}): ${gw.games?.length || 0} partidos, ${live} en juego`);
   if (process.env.DIAG) console.log("DIAG claves jornada:", Object.keys(gw).join(","), "| preview:", gw.preview ? Object.keys(gw.preview).length + " partidos " + JSON.stringify(Object.values(gw.preview)[0] || {}).slice(0, 600) : "no");
 
-  // Inicio real de la jornada: sin los partidos adelantados (o aplazados) a más de 5 días del grueso.
-  const firstTs = inicioPrincipal(partidos);
-  if (Number.isFinite(firstTs)) await notifyGameweekStart(db, { numero, start: firstTs }).catch(e => console.warn("Aviso de inicio:", e.message));
-
   if (!quick) {
-    await backfill(db, ctx, gw.gameweeks || [], numero);
+    await backfill(db, gw.gameweeks || [], numero);
     await syncCalendario(db, gw.gameweeks || []).catch(e => console.warn("Calendario:", e.message));
     await syncFuentes(db, gw.gameweeks || [], numero);
   }
   return { numero, gameweeks: gw.gameweeks || [], live };
 }
 
-async function syncAdelantados(db, ctx, actual) {
+async function syncAdelantados(db, actual) {
   const cal = (await db.doc("jornada/calendario").get()).data()?.jornadas || {};
   const now = Date.now();
   let live = 0;
@@ -253,8 +159,8 @@ async function syncAdelantados(db, ctx, actual) {
     const cerca = (c.partidos || []).some(p => p.ts && p.ts <= now + 15 * 6e4 && p.ts >= now - 3 * 864e5);
     if (!cerca) continue;
     const gw = unwrap(await ajax("/ajax/sw/gameweek", { post: "gameweek", id: c.gwId }));
-    const partidos = buildMatches(gw, ownersOf(gw, ctx.memberOf));
-    await guardarNotasSofa(db, +k, await applyLiveRatings(partidos, {})).catch(e => console.warn("Notas SofaScore:", e.message));
+    const partidos = buildMatches(gw);
+    await guardarNotasSofa(db, +k, await applyLiveRatings(partidos)).catch(e => console.warn("Notas SofaScore:", e.message));
     const status = gw.gameweekStatus || {};
     await db.doc("jornadas/" + k).set({ gwId: String(c.gwId), numero: +k, estado: status.status || null, partidos, actualizado: now }, { merge: true });
     const enJuego = partidos.filter(p => !["played", "fixture"].includes(p.estado)).length;
@@ -262,14 +168,6 @@ async function syncAdelantados(db, ctx, actual) {
     console.log(`Jornada ${k} (adelantados): ${partidos.filter(p => p.estado !== "fixture").length} partidos empezados, ${enJuego} en juego`);
   }
   return live;
-}
-
-// Primer partido del bloque principal de una jornada (los adelantados/aplazados a más de 5 días no cuentan).
-export function inicioPrincipal(partidos) {
-  const ts = partidos.map(p => p.ts).filter(t => t > 0).sort((a, b) => a - b);
-  if (!ts.length) return Infinity;
-  const med = ts[Math.floor((ts.length - 1) / 2)];
-  return Math.min(...ts.filter(t => Math.abs(t - med) <= 5 * 864e5));
 }
 
 // Calendario de LaLiga según Mister (jornada/calendario): todas las jornadas con sus partidos, fechas y
@@ -308,7 +206,7 @@ async function syncCalendario(db, gameweeks) {
 // Guarda poco a poco las jornadas ya jugadas que aún no están en Firestore.
 // La lista de archivadas se guarda en jornada/meta: así cada pasada (cada 5 min) lee 1 documento en
 // vez de todas las jornadas (la cuota gratis de Firestore es de 50.000 lecturas al día).
-async function backfill(db, ctx, gameweeks, current) {
+async function backfill(db, gameweeks, current) {
   const metaRef = db.doc("jornada/meta");
   const acabadas = gameweeks.filter(w => w.status === "finished" && w.gameweek !== current);
   let have = new Set(((await metaRef.get()).data()?.archivadas || []).map(String));
@@ -319,8 +217,8 @@ async function backfill(db, ctx, gameweeks, current) {
     .sort((a, b) => b.gameweek - a.gameweek).slice(0, BACKFILL_PER_RUN);
   for (const w of todo) {
     try {
-      const { status, partidos, ideal, equipos } = await readGameweek(String(w.id), ctx);
-      await db.doc("jornadas/" + w.gameweek).set({ gwId: String(w.id), numero: w.gameweek, estado: status.status || "finished", partidos, ideal, equipos, cerrada: true, actualizado: Date.now() }, { merge: true });
+      const { status, partidos } = await readGameweek(String(w.id));
+      await db.doc("jornadas/" + w.gameweek).set({ gwId: String(w.id), numero: w.gameweek, estado: status.status || "finished", partidos, cerrada: true, actualizado: Date.now() }, { merge: true });
       await metaRef.set({ archivadas: FieldValue.arrayUnion(w.gameweek) }, { merge: true });
       console.log(`Archivada la jornada ${w.gameweek}`);
     } catch (e) { console.warn(`Jornada ${w.gameweek}: ${e.message}`); }
@@ -329,7 +227,7 @@ async function backfill(db, ctx, gameweeks, current) {
 
 // Premios de fin de jornada que paga Mister (tarjetas gameweek_end del muro de la liga).
 export async function syncPremios(db) {
-  const ctx = await leagueContext(db);
+  const mapa = (await db.doc("mister/mapa").get()).data()?.mapa || {};
   await getHtml("/feed");
   const found = {};
   for (let offset = 0; offset <= 200; offset += 20) {
@@ -341,7 +239,7 @@ export async function syncPremios(db) {
       const positions = c.data?.ranking?.ranking?.positions || [];
       const premios = {};
       for (const p of positions) {
-        const member = ctx.mapa[String(p.idUc)];
+        const member = mapa[String(p.idUc)];
         if (member) premios[member] = { puesto: num(p.rank), pts: num(p.points), pago: num(p.payment) ?? 0, puntuaron: num(p.scoredLinedUpPlayers) };
       }
       if (n && Object.keys(premios).length) found[n] = { premios, fecha: c.created || null };
@@ -352,13 +250,8 @@ export async function syncPremios(db) {
   for (const [n, f] of Object.entries(found)) {
     const ref = db.doc("jornadas/" + n);
     const snap = await ref.get();
-    const had = snap.exists && snap.data().premios;
+    if (!(snap.exists && snap.data().premios)) nuevos++;
     await ref.set({ numero: +n, premios: f.premios, premiosFecha: f.fecha, cerrada: snap.exists ? !!snap.data().cerrada : false }, { merge: true });
-    if (!had) {
-      nuevos++;
-      // Solo se avisa de premios recientes (menos de 2 días), no de los que se recuperan del historial.
-      if (f.fecha && Date.now() - Date.parse(f.fecha.replace(" ", "T") + "Z") < 2 * 864e5) await notifyPrizes(db, n, f.premios);
-    }
   }
   if (Object.keys(found).length)
     await db.doc("jornada/premios").set({ jornadas: Object.fromEntries(Object.entries(found).map(([n, f]) => [n, f.premios])), actualizado: Date.now() }, { merge: true });
@@ -419,7 +312,6 @@ async function main() {
     console.error("ERROR:", e.message);
     process.exitCode = 1;
   }
-  await notifyOperations(db).catch(e => console.warn("Avisos de operaciones:", e.message));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

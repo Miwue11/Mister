@@ -10,6 +10,10 @@ on:
         required: false
         default: ""
 
+permissions:
+  contents: read
+  actions: write   # para reactivar los horarios (ver el último paso)
+
 concurrency:
   group: sync-mister
   cancel-in-progress: false
@@ -35,3 +39,12 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DIAG: ${{ github.event.inputs.diag }}
         run: node sync-mister.mjs
+      # GitHub apaga los horarios de un repo público tras 60 días sin cambios; este repo ya casi no cambia.
+      - name: Mantener activos los horarios
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in sync-mister.yml sync-jornada.yml; do
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$f/enable"
+          done
